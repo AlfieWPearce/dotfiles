@@ -20,6 +20,7 @@ BASE_DIR = Path(__file__).resolve().parent
 
 CREDENTIALS_FILE = BASE_DIR / "credentials.json"
 TOKEN_FILE = BASE_DIR / "token.json"
+SETTINGS_FILE = BASE_DIR / "settings.json"
 
 SCOPES = [
     "https://www.googleapis.com/auth/calendar.events",
@@ -102,6 +103,44 @@ def get_calendars(service):
     return calendars
 
 
+# Filtering events
+
+
+def load_settings():
+    settings = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+    if not isinstance(settings, dict):
+        raise TypeError(f"Settings must be a JSON object: {SETTINGS_FILE}")
+
+    hidden_calendars = settings.get("hidden_calendars", [])
+    if not isinstance(hidden_calendars, list) or not all(
+        isinstance(calendar_id, str) for calendar_id in hidden_calendars
+    ):
+        raise ValueError("'hidden_calendars' must be a list of calendar IDs")
+
+    for key in ("show_declined_events", "show_cancelled_events"):
+        if key in settings and not isinstance(settings[key], bool):
+            raise ValueError(f"'{key}' must be a boolean")
+
+    return settings
+
+
+def filter_calendars(calendars, settings):
+    hidden = set(settings.get("hidden_calendars", []))
+    return [cal for cal in calendars if cal["id"] not in hidden]
+
+
+def should_display_event(event, settings):
+    if event.get("status") == "cancelled" and not settings.get(
+        "show_cancelled_events", False
+    ):
+        return False
+    if not settings.get("show_declined_events", False):
+        for attendee in event.get("attendees", []):
+            if attendee.get("self") and attendee.get("responseStatus") == "declined":
+                return False
+    return True
+
+
 # Event formatting
 
 
@@ -129,7 +168,8 @@ def format_event(event, calendar_info):
 
 
 def fetch_events(service, time_min, time_max):
-    calendars = get_calendars(service)
+    settings = load_settings()
+    calendars = filter_calendars(get_calendars(service), settings)
     events = []
     for cal in calendars:
         page_token = None
@@ -148,7 +188,7 @@ def fetch_events(service, time_min, time_max):
                 .execute()
             )
             for event in result.get("items", []):
-                if event.get("status") == "cancelled":
+                if not should_display_event(event, settings):
                     continue
                 events.append(format_event(event, cal))
             page_token = result.get("nextPageToken")

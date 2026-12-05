@@ -73,6 +73,14 @@ Run commands from this directory, or provide the script's full path. The
 credential and token paths are resolved relative to the script, not the
 current working directory.
 
+### Display settings
+
+The backend reads `settings.json` beside `google_calendar.py` when fetching
+events. Calendar IDs in `hidden_calendars` are excluded. Cancelled events and
+events where the current user has declined are excluded unless
+`show_cancelled_events` or `show_declined_events`, respectively, is set to
+`true`.
+
 ### List calendars
 
 ```sh
