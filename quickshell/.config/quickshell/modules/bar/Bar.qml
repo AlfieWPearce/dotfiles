@@ -17,6 +17,7 @@ Scope {
       screen: modelData
 
       Component.onCompleted: {
+        if (!root.panelWindow)
           root.panelWindow = barWindow
       }
 
@@ -29,26 +30,33 @@ Scope {
       implicitHeight: 30
       color: "transparent"
 
-      // MouseArea {
-      //   anchors.fill: parent
-      //   onClicked: dashboardController.toggle()
-      // }
-      TapHandler {
-          onTapped: dashboardController.toggle()
-      }
+      Item {
+        id: barContent
+        anchors.fill: parent
+        opacity: dashboardController.opened ? 0 : 1
+        enabled: !dashboardController.opened
 
-      CenterWidget {
-        anchors.centerIn: parent
-        dashboardControllerOpened: dashboardController.opened
-      }
+        Behavior on opacity {
+          NumberAnimation {
+            duration: 180
+            easing.type: Easing.OutCubic
+          }
+        }
 
-      StatusWidget {
-        anchors {
-          top: parent.top
-          right: parent.right
+        CenterWidget {
+          id: centerWidget
+          anchors.centerIn: parent
+          dashboardController: root.dashboardController
+          panelWindow: barWindow
+        }
+
+        StatusWidget {
+          anchors {
+            top: parent.top
+            right: parent.right
+          }
         }
       }
     }
   }
 }
-

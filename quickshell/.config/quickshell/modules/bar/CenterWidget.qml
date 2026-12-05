@@ -7,27 +7,20 @@ import "../../theme"
 Item {
     id: root
 
+    property var dashboardController
+    property var panelWindow
+
     readonly property bool musicPlaying: MprisService.isPlaying
     readonly property int contentWidth: musicPlaying ? musicDisplay.implicitWidth : idleDisplay.implicitWidth
-    property bool dashboardControllerOpened
-
-    opacity: dashboardControllerOpened ? 0 : 1
-    scale: dashboardControllerOpened ? 0.8 : 1
-    Behavior on opacity {
-        NumberAnimation {
-            duration: 200
-            easing.type: Easing.OutCubic
-        }
-    }
-    Behavior on scale {
-        NumberAnimation {
-            duration: 350
-            easing.type: Easing.InOutCubic
-        }
-    }
 
     implicitWidth: contentWidth + Theme.paddingHorizontal * 2
     implicitHeight: 30 + Theme.paddingVertical * 2
+
+    TapHandler {
+        enabled: root.dashboardController && !root.dashboardController.opened
+        onTapped: root.dashboardController.toggleFromWindow(
+                      root.panelWindow, root.implicitWidth, root.implicitHeight)
+    }
 
     Rectangle {
         anchors.fill: parent

@@ -78,13 +78,13 @@ vim.keymap.set('n', '<leader>h', ':Pick help<CR>', { desc = 'Open help picker' }
 vim.keymap.set('n', '<leader>e', function() require('mini.files').open() end, { desc = 'Open file explorer' })
 vim.keymap.set("n", "<leader>sg", ":Pick grep_live<CR>", { desc = "Search project" })
 --Git
--- vim.keymap.set('n', '<leader>g', ":LazyGit<CR>", { desc = 'Open lazy git' })
-vim.keymap.set('n', '<leader>g', ":terminal lazygit<CR>", { desc = 'Open lazy git' })
+vim.keymap.set('n', '<leader>g', ":LazyGit<CR>", { desc = 'Open lazy git' })
+-- vim.keymap.set('n', '<leader>g', ":terminal lazygit<CR>", { desc = 'Open lazy git' })
 --Plugins
 vim.pack.add({ --local plugins
   { src = 'https://github.com/nvim-mini/mini.nvim' },
   --Git
-  -- { src = "https://github.com/kdheepak/lazygit.nvim" },
+  { src = "https://github.com/kdheepak/lazygit.nvim" },
   --LSP
   { src = "https://github.com/nvim-treesitter/nvim-treesitter" },
   { src = "https://github.com/neovim/nvim-lspconfig" },

@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import QtQuick
 import QtQuick.Layouts
 
@@ -10,7 +11,8 @@ Scope {
     id: dashboard
 
     property var anchorWindow: null
-    // Dashboard state
+    property real originWidth: 180
+    property real originHeight: 38
     property int currentPage: 0
     property bool opened: false
 
@@ -20,20 +22,25 @@ Scope {
         "Settings"
     ]
 
-    // Open a specific page
     function openPage(index) {
         if (index < 0 || index >= pages.length)
             return
 
         currentPage = index
-        // dashboardWindow.visible = true
         opened = true
     }
 
-    // Toggle visibility
     function toggle() {
-      // dashboardWindow.visible = !dashboardWindow.visible
-      opened = !opened
+        opened = !opened
+    }
+
+    function toggleFromWindow(window, width, height) {
+        if (window)
+            anchorWindow = window
+
+        originWidth = Math.max(width, 1)
+        originHeight = Math.max(height, 1)
+        toggle()
     }
 
     // IPC commands
@@ -57,179 +64,158 @@ Scope {
         }
 
         function close() {
-            // dashboardWindow.opened = false
             dashboard.opened = false
         }
     }
 
-    // Keep popup alive for its animations
-    Timer {
-      id: closeTimer
-      interval: 220
-    }
-
-    Connections {
-      target: dashboard
-      function onOpenedChanged() {
-        if (dashboard.opened)
-          closeTimer.stop()
-        else
-          closeTimer.restart()
-      }
-    }
-
-    // Handles dashboard visibility
-    // Item {
-    PopupWindow {
+    PanelWindow {
         id: dashboardWindow
-        grabFocus: true
-        anchor.window: dashboard.anchorWindow
-        anchor.rect.x: dashboard.anchorWindow ? (dashboard.anchorWindow.width - width) / 2 : 0
-        anchor.rect.y: 0
-        width: 850
-        height: 520
+        screen: dashboard.anchorWindow
+            ? dashboard.anchorWindow.screen : Quickshell.screens[0]
+        anchors {
+            top: true
+            bottom: true
+            left: true
+            right: true
+        }
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: dashboard.opened
+            ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-        visible: dashboard.opened || closeTimer.running
+        visible: dashboard.opened || overlay.progress > 0.001
         color: "transparent"
 
-        // Animated content
         Item {
+          id: overlay
           anchors.fill: parent
-          visible: dashboard.opened || opacity > 0.01
-          opacity: dashboard.opened ? 1 : 0
+          property real progress: dashboard.opened ? 1 : 0
 
-          Behavior on opacity {
+          Behavior on progress {
               NumberAnimation {
-                  duration: 250
+                  duration: 260
                   easing.type: Easing.InOutCubic
               }
           }
-          transformOrigin: Item.Top
 
-          scale: dashboard.opened ? 1.0 : 0.0
-          Behavior on scale {
-              NumberAnimation {
-                  duration: 250
-                  easing.type: Easing.InOutCubic
-                  easing.overshoot: 0.15
+          MouseArea {
+              anchors.fill: parent
+              enabled: dashboard.opened || overlay.progress > 0.001
+              acceptedButtons: Qt.AllButtons
+              onClicked: {
+                  if (dashboard.opened)
+                      dashboard.opened = false
               }
           }
-        // // Main dashboard window
-        // FloatingWindow {
-        //     id: dashboardWindow
-        //
-        //     title: "Dashboard"
-        //     // visible: false
-        //
-        //     implicitWidth: 850
-        //     implicitHeight: 520
-        //
-        //     color: Theme.background
 
-            Rectangle {
-                id: dashboardSurface
-                anchors.fill: parent
+          Shortcut {
+              sequence: "Escape"
+              enabled: dashboard.opened
+              onActivated: dashboard.opened = false
+          }
 
-                color: Theme.background
-                radius: 16
-                topLeftRadius: 0
-                topRightRadius: 0
+          Rectangle {
+              id: dashboardSurface
 
+              width: dashboard.originWidth
+                  + (850 - dashboard.originWidth) * overlay.progress
+              height: dashboard.originHeight
+                  + (520 - dashboard.originHeight) * overlay.progress
+              x: (parent.width - width) / 2
+              y: ((30 - dashboard.originHeight) / 2) * (1 - overlay.progress)
+              clip: true
+              color: Theme.background
+              radius: Theme.radiusMedium
+                  + (Theme.radiusLarge - Theme.radiusMedium) * overlay.progress
+              topLeftRadius: Theme.radiusMedium * (1 - overlay.progress)
+              topRightRadius: Theme.radiusMedium * (1 - overlay.progress)
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 18
-                    // anchors.leftMargin: 18
-                    // anchors.rightMargin: 18
-                    // anchors.bottomMargin: 18
-                    anchors.topMargin: 0
-                    spacing: 12
+              MouseArea {
+                  anchors.fill: parent
+                  acceptedButtons: Qt.AllButtons
+              }
 
-                    // NAVIGATION
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 38
-                        spacing: 8
+              ColumnLayout {
+                  anchors.fill: parent
+                  anchors.margins: 18
+                  anchors.topMargin: 0
+                  spacing: 12
+                  opacity: Math.max(0, (overlay.progress - 0.4) / 0.6)
+                  enabled: dashboard.opened && overlay.progress > 0.95
 
-                        Repeater {
-                            model: dashboard.pages
+                  RowLayout {
+                      Layout.fillWidth: true
+                      Layout.preferredHeight: 38
+                      spacing: 8
 
-                            delegate: Rectangle {
-                                required property int index
-                                required property string modelData
+                      Repeater {
+                          model: dashboard.pages
 
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
+                          delegate: Rectangle {
+                              required property int index
+                              required property string modelData
 
-                                radius: 8
-                                color: Theme.background
-                                // Bottom Border
-                                Rectangle {
+                              Layout.fillWidth: true
+                              Layout.fillHeight: true
+
+                              radius: 8
+                              color: Theme.background
+
+                              Rectangle {
                                   anchors {
-                                    bottom: parent.bottom
-                                    left: parent.left
-                                    right: parent.right
+                                      bottom: parent.bottom
+                                      left: parent.left
+                                      right: parent.right
                                   }
                                   height: 2
                                   color: Theme.backgroundSecondary
                                   visible: dashboard.currentPage === index
-                                }
+                              }
 
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: modelData
+                              Text {
+                                  anchors.centerIn: parent
+                                  text: modelData
 
-                                    color: Theme.textPrimary
-                                    font.pixelSize: Theme.fontLarge
-                                    font.weight: Font.Medium
-                                    font.family: Theme.fontFamily
-                                    font.bold: dashboard.currentPage === index
-                                }
+                                  color: Theme.textPrimary
+                                  font.pixelSize: Theme.fontLarge
+                                  font.weight: Font.Medium
+                                  font.family: Theme.fontFamily
+                                  font.bold: dashboard.currentPage === index
+                              }
 
-                                MouseArea {
-                                    anchors.fill: parent
+                              MouseArea {
+                                  anchors.fill: parent
+                                  onClicked: dashboard.currentPage = index
+                                  cursorShape: Qt.PointingHandCursor
+                              }
+                          }
+                      }
+                  }
 
-                                    onClicked: {
-                                        dashboard.currentPage = index
-                                    }
+                  Item {
+                      Layout.fillWidth: true
+                      Layout.fillHeight: true
 
-                                    cursorShape: Qt.PointingHandCursor
-                                }
-                            }
-                        }
-                    }
+                      Rectangle {
+                          anchors.fill: parent
+                          radius: 12
+                          color: Theme.background
 
-                    // PAGE CONTENT
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 12
-                            color: Theme.background
-
-                            StackLayout {
+                          StackLayout {
                               anchors.fill: parent
-                              // Layout.fillWidth: true
-                              // Layout.fillHeight: true
-
                               currentIndex: dashboard.currentPage
 
                               Home {
-                                // anchors.fill: parent
                               }
                               Kanban {
-                                // anchors.fill: parent
                               }
                               Settings {
-                                // anchors.fill: parent
                               }
-                            }
-                        }
-                    }
-                }
+                          }
+                      }
+                  }
+              }
             }
         }
     }
 }
-
