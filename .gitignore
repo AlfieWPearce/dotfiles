@@ -11,6 +11,7 @@
 *.token
 secrets/
 credentials/
+*.json
 
 # ==========================================================
 # Runtime files and caches
