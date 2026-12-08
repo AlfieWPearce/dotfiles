@@ -137,7 +137,8 @@ Scope {
               width: dashboard.originWidth
                   + (850 - dashboard.originWidth) * overlay.progress
               height: dashboard.originHeight
-                  + (520 - dashboard.originHeight) * overlay.progress
+                  + (dashboardLayout.implicitHeight + 18
+                      - dashboard.originHeight) * overlay.progress
               x: (parent.width - width) / 2
               y: ((30 - dashboard.originHeight) / 2) * (1 - overlay.progress)
               clip: true
@@ -153,6 +154,7 @@ Scope {
               }
 
               ColumnLayout {
+                  id: dashboardLayout
                   anchors.fill: parent
                   anchors.margins: 18
                   anchors.topMargin: 0
@@ -162,7 +164,7 @@ Scope {
 
                   RowLayout {
                       Layout.fillWidth: true
-                      Layout.preferredHeight: 38
+                      Layout.preferredHeight: 30
                       spacing: 8
 
                       Repeater {
@@ -211,7 +213,12 @@ Scope {
 
                   Item {
                       Layout.fillWidth: true
-                      Layout.fillHeight: true
+                      Layout.preferredHeight: implicitHeight
+                      implicitHeight: dashboard.currentPage === 0
+                          ? homePage.implicitHeight
+                          : dashboard.currentPage === 1
+                              ? kanbanPage.implicitHeight
+                              : settingsPage.implicitHeight
 
                       Rectangle {
                           anchors.fill: parent
@@ -223,10 +230,13 @@ Scope {
                               currentIndex: dashboard.currentPage
 
                               Home {
+                                  id: homePage
                               }
                               Kanban {
+                                  id: kanbanPage
                               }
                               Settings {
+                                  id: settingsPage
                               }
                           }
                       }
