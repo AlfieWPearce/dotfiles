@@ -11,11 +11,11 @@ Scope {
     id: dashboard
 
     property var anchorWindow: null
+    property var rofiController: null
     property real originWidth: 180
     property real originHeight: 38
     property int currentPage: 0
     property bool opened: false
-    property bool rofiHandoff: false
 
     readonly property var pages: [
         "Home",
@@ -28,11 +28,21 @@ Scope {
             return
 
         currentPage = index
-        opened = true
+        requestOpen()
     }
 
     function toggle() {
-        opened = !opened
+        if (opened)
+            opened = false
+        else
+            requestOpen()
+    }
+
+    function requestOpen() {
+        if (rofiController)
+            rofiController.closeForDashboard()
+        else
+            opened = true
     }
 
     function toggleFromWindow(window, width, height) {
@@ -42,14 +52,6 @@ Scope {
         originWidth = Math.max(width, 1)
         originHeight = Math.max(height, 1)
         toggle()
-    }
-
-    function beginRofiHandoff() {
-        rofiHandoff = true
-    }
-
-    function endRofiHandoff() {
-        rofiHandoff = false
     }
 
     // IPC commands
@@ -89,7 +91,7 @@ Scope {
         }
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: dashboard.opened && !dashboard.rofiHandoff
+        WlrLayershell.keyboardFocus: dashboard.opened
             ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
         visible: dashboard.opened || overlay.progress > 0.001
@@ -107,26 +109,15 @@ Scope {
               }
           }
 
-          property real handoffProgress: dashboard.rofiHandoff ? 1 : 0
-
-          Behavior on handoffProgress {
-              NumberAnimation {
-                  duration: 160
-                  easing.type: Easing.InOutCubic
-              }
-          }
-
           Rectangle {
               anchors.fill: parent
               color: "black"
               opacity: 0.45 * overlay.progress
-                  * (1 - overlay.handoffProgress)
           }
 
           MouseArea {
               anchors.fill: parent
-              enabled: (dashboard.opened || overlay.progress > 0.001)
-                  && !dashboard.rofiHandoff
+              enabled: dashboard.opened || overlay.progress > 0.001
               acceptedButtons: Qt.AllButtons
               onClicked: {
                   if (dashboard.opened)
@@ -136,7 +127,7 @@ Scope {
 
           Shortcut {
               sequence: "Escape"
-              enabled: dashboard.opened && !dashboard.rofiHandoff
+              enabled: dashboard.opened
               onActivated: dashboard.opened = false
           }
 
@@ -149,7 +140,6 @@ Scope {
                   + (520 - dashboard.originHeight) * overlay.progress
               x: (parent.width - width) / 2
               y: ((30 - dashboard.originHeight) / 2) * (1 - overlay.progress)
-              opacity: 1 - overlay.handoffProgress
               clip: true
               color: Theme.background
               radius: Theme.radiusMedium
@@ -159,7 +149,6 @@ Scope {
 
               MouseArea {
                   anchors.fill: parent
-                  enabled: !dashboard.rofiHandoff
                   acceptedButtons: Qt.AllButtons
               }
 
@@ -169,8 +158,7 @@ Scope {
                   anchors.topMargin: 0
                   spacing: 12
                   opacity: Math.max(0, (overlay.progress - 0.4) / 0.6)
-                  enabled: dashboard.opened && !dashboard.rofiHandoff
-                      && overlay.progress > 0.95
+                  enabled: dashboard.opened && overlay.progress > 0.95
 
                   RowLayout {
                       Layout.fillWidth: true

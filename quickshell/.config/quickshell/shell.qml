@@ -17,6 +17,7 @@ ShellRoot {
     Dashboard {
       id: dashboard
       anchorWindow: bar.panelWindow
+      rofiController: rofiController
     }
 
     QuickNote {

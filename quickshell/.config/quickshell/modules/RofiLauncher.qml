@@ -14,7 +14,7 @@ Scope {
     property real originHeight: 38
     property bool animating: false
     property real progress: 0
-    property bool dashboardHandoff: false
+    property bool pendingDashboardOpen: false
 
     function setOrigin(window, width, height) {
         if (window)
@@ -29,16 +29,29 @@ Scope {
             return
 
         if (dashboardController && dashboardController.opened) {
-            dashboardHandoff = true
-            dashboardController.beginRofiHandoff()
-            progress = 1
-            animating = true
-            rofiProcess.running = true
-            return
+            dashboardController.opened = false
         }
 
         animating = true
         expansion.start()
+    }
+
+    function closeForDashboard() {
+        if (!rofiProcess.running && !animating) {
+            dashboardController.opened = true
+            return
+        }
+
+        pendingDashboardOpen = true
+
+        if (rofiProcess.running) {
+            rofiProcess.running = false
+            return
+        }
+
+        expansion.stop()
+        if (!collapse.running)
+            collapse.start()
     }
 
     IpcHandler {
@@ -55,15 +68,8 @@ Scope {
         command: ["rofi", "-show", "combi"]
 
         onExited: (exitCode, exitStatus) => {
-            if (exitCode > 1)
+            if (exitCode > 1 && !root.pendingDashboardOpen)
                 console.error("Rofi exited with code:", exitCode)
-
-            if (root.dashboardHandoff) {
-                root.dashboardHandoff = false
-                root.dashboardController.endRofiHandoff()
-                root.animating = false
-                return
-            }
 
             root.animating = true
             collapse.start()
@@ -195,11 +201,16 @@ Scope {
         id: collapse
         target: root
         property: "progress"
-        from: 1
         to: 0
         duration: 260
         easing.type: Easing.InOutCubic
 
-        onFinished: root.animating = false
+        onFinished: {
+            root.animating = false
+            if (root.pendingDashboardOpen) {
+                root.pendingDashboardOpen = false
+                root.dashboardController.opened = true
+            }
+        }
     }
 }
