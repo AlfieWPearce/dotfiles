@@ -26,5 +26,6 @@ ShellRoot {
     RofiLauncher {
       id: rofiController
       anchorWindow: bar.panelWindow
+      dashboardController: dashboard
     }
 }

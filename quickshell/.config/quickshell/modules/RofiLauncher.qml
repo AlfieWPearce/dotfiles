@@ -9,10 +9,12 @@ Scope {
     id: root
 
     property var anchorWindow: null
+    property var dashboardController: null
     property real originWidth: 180
     property real originHeight: 38
     property bool animating: false
     property real progress: 0
+    property bool dashboardHandoff: false
 
     function setOrigin(window, width, height) {
         if (window)
@@ -25,6 +27,15 @@ Scope {
     function open() {
         if (animating || rofiProcess.running)
             return
+
+        if (dashboardController && dashboardController.opened) {
+            dashboardHandoff = true
+            dashboardController.beginRofiHandoff()
+            progress = 1
+            animating = true
+            rofiProcess.running = true
+            return
+        }
 
         animating = true
         expansion.start()
@@ -46,6 +57,13 @@ Scope {
         onExited: (exitCode, exitStatus) => {
             if (exitCode > 1)
                 console.error("Rofi exited with code:", exitCode)
+
+            if (root.dashboardHandoff) {
+                root.dashboardHandoff = false
+                root.dashboardController.endRofiHandoff()
+                root.animating = false
+                return
+            }
 
             root.animating = true
             collapse.start()
