@@ -34,7 +34,6 @@ hl.layer_rule({
     name = "rofi-popup",
     match = { namespace = "rofi"},
     no_anim = true,
-    dim_around = true
 })
 
 -- Photo-Widget

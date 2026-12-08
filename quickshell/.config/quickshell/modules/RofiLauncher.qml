@@ -44,8 +44,6 @@ Scope {
         command: ["rofi", "-show", "combi"]
 
         onExited: (exitCode, exitStatus) => {
-            rofiReadyDelay.stop()
-
             if (exitCode > 1)
                 console.error("Rofi exited with code:", exitCode)
 
@@ -102,14 +100,7 @@ Scope {
 
         onFinished: {
             rofiProcess.running = true
-            rofiReadyDelay.start()
         }
-    }
-
-    Timer {
-        id: rofiReadyDelay
-        interval: 1200
-        onTriggered: root.animating = false
     }
 
     NumberAnimation {
