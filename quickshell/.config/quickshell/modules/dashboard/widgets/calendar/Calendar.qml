@@ -28,7 +28,6 @@ Item {
     // --------------------------------------------------
 
     id: root
-    clip: true
 
     // Change this to the Python executable in your venv.
     // Example: "/path/to/calendar/.venv/bin/python"
@@ -126,7 +125,7 @@ Item {
         if (event.allDay)
             return "All day";
 
-        return formatTime(event.start) + " – " + formatTime(event.end);
+        return formatTime(event.start) + " - " + formatTime(event.end);
     }
 
     function changeMonth(offset) {
@@ -162,7 +161,7 @@ Item {
 
     function handleBackendResponse() {
         if (!loading)
-            return;
+            return ;
 
         try {
             var response = JSON.parse(stdoutCollector.text);
@@ -179,11 +178,11 @@ Item {
             errorMessage = "Could not read calendar response: " + error;
             events = [];
         }
-
         loading = false;
         backendTimeout.stop();
     }
 
+    clip: true
     Component.onCompleted: refresh()
     onDisplayedMonthChanged: refresh()
 
@@ -210,6 +209,7 @@ Item {
             if (exitCode !== 0) {
                 if (root.errorMessage !== "Calendar request timed out")
                     root.errorMessage = stderrCollector.text || "Calendar backend exited with an error";
+
                 root.events = [];
                 root.loading = false;
                 backendTimeout.stop();
@@ -274,7 +274,7 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    text: "‹"
+                    text: "<"
                     color: Theme.textPrimary
                     font.pixelSize: 22
                 }
@@ -298,7 +298,7 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    text: "›"
+                    text: ">"
                     color: Theme.textPrimary
                     font.pixelSize: 22
                 }
@@ -339,6 +339,23 @@ Item {
 
             }
 
+            Text {
+                text: "↻ Refresh"
+                color: Theme.textPrimary
+                opacity: refreshMouse.containsMouse ? 1 : 0.55
+                font.pixelSize: 10
+                font.family: Theme.fontFamily
+
+                MouseArea {
+                    id: refreshMouse
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.refresh()
+                }
+            }
+
         }
 
         RowLayout {
@@ -371,7 +388,9 @@ Item {
                             font.pixelSize: 11
                             font.family: Theme.fontFamily
                         }
+
                     }
+
                 }
 
                 GridLayout {
@@ -416,7 +435,7 @@ Item {
                                     color: Theme.textPrimary
                                     font.pixelSize: 11
                                     font.family: Theme.fontFamily
-                                    font.weight: dayCell.isSelected ? Font.Bold : Font.Normal
+                                    font.weight: dayCell.isSelected ? Font.Bold : Font.Thin
                                 }
 
                                 Row {
@@ -436,8 +455,11 @@ Item {
                                             radius: 3
                                             color: modelData
                                         }
+
                                     }
+
                                 }
+
                             }
 
                             MouseArea {
@@ -446,9 +468,13 @@ Item {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.selectDay(dayCell.dayNumber)
                             }
+
                         }
+
                     }
+
                 }
+
             }
 
             Rectangle {
@@ -492,6 +518,7 @@ Item {
                             font.family: Theme.fontFamily
                             elide: Text.ElideRight
                         }
+
                     }
 
                     Text {
@@ -505,6 +532,7 @@ Item {
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideRight
                     }
+
                 }
 
                 Item {
@@ -599,36 +627,15 @@ Item {
                                         font.family: Theme.fontFamily
                                         elide: Text.ElideRight
                                     }
+
                                 }
+
                             }
+
                         }
+
                     }
-                }
-            }
-        }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 16
-
-            Item {
-                Layout.fillWidth: true
-            }
-
-            Text {
-                text: "↻  Refresh"
-                color: Theme.textPrimary
-                opacity: refreshMouse.containsMouse ? 1 : 0.55
-                font.pixelSize: 10
-                font.family: Theme.fontFamily
-
-                MouseArea {
-                    id: refreshMouse
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.refresh()
                 }
 
             }

@@ -12,15 +12,16 @@ Item {
     RowLayout {
         id: widgets
 
+        spacing: Theme.spacingMedium
+
         anchors {
             top: parent.top
             right: parent.right
         }
-        spacing: Theme.spacingMedium
 
         Rectangle {
             Layout.preferredWidth: 88
-            Layout.preferredHeight: 112
+            Layout.preferredHeight: 220
             radius: Theme.radiusLarge
             color: Theme.backgroundSecondary
 
@@ -31,7 +32,7 @@ Item {
                 Text {
                     text: Qt.formatDateTime(clock.currentTime, "HH")
                     color: Theme.textPrimary
-                    font.pixelSize: 24
+                    font.pixelSize: 48
                     font.weight: Font.Bold
                     font.family: Theme.fontFamily
                 }
@@ -39,10 +40,11 @@ Item {
                 Text {
                     text: Qt.formatDateTime(clock.currentTime, "mm")
                     color: Theme.textPrimary
-                    font.pixelSize: 24
+                    font.pixelSize: 48
                     font.weight: Font.Bold
                     font.family: Theme.fontFamily
                 }
+
             }
 
             Timer {
@@ -55,21 +57,23 @@ Item {
                 running: true
                 onTriggered: currentTime = new Date()
             }
+
         }
 
         Rectangle {
             Layout.preferredWidth: 460
-            Layout.preferredHeight: 280
+            Layout.preferredHeight: 220
             radius: Theme.radiusLarge
             color: Theme.backgroundSecondary
 
             CalendarWidget.Calendar {
                 anchors.fill: parent
                 anchors.margins: Theme.spacingMedium
-                pythonExecutable: Qt.resolvedUrl(
-                    "../widgets/calendar/.venv/bin/python"
-                ).toString().replace("file://", "")
+                pythonExecutable: Qt.resolvedUrl("../widgets/calendar/.venv/bin/python").toString().replace("file://", "")
             }
+
         }
+
     }
+
 }
