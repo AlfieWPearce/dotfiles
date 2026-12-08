@@ -27,3 +27,6 @@ alias gadog='PAGER="less -F -X" git log --all --decorate --oneline --graph'
 
 #Projects
 alias ledger='cd ~/projects/ledger2 && source .venv/bin/activate && python3 main.py & disown; deactivate; cd ~'
+
+#3rd party apps
+eval $(thefuck --alias) #Sets up fuck
