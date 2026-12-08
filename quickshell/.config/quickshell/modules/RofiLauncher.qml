@@ -85,6 +85,70 @@ Scope {
                     + (Theme.radiusLarge - Theme.radiusMedium) * root.progress
                 topLeftRadius: Theme.radiusMedium * (1 - root.progress)
                 topRightRadius: Theme.radiusMedium * (1 - root.progress)
+
+                Rectangle {
+                    width: parent.width
+                    height: 30
+                    color: Theme.backgroundSecondary
+
+                    Row {
+                        anchors {
+                            left: parent.left
+                            leftMargin: 16
+                            verticalCenter: parent.verticalCenter
+                        }
+                        spacing: Theme.spacingMedium
+                        opacity: Math.max(0, (root.progress - 0.75) / 0.25)
+
+                        Rectangle {
+                            width: 3
+                            height: 12
+                            radius: 2
+                            color: Theme.textSecondary
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        Text {
+                            text: "ROFI"
+                            color: Theme.textPrimary
+                            font.pixelSize: Theme.fontSmall
+                            font.weight: Font.DemiBold
+                            font.family: Theme.fontFamily
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        Text {
+                            text: "QUICK LAUNCH"
+                            color: Theme.textSecondary
+                            font.pixelSize: Theme.fontSmall
+                            font.family: Theme.fontFamily
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    Text {
+                        anchors {
+                            right: parent.right
+                            rightMargin: 16
+                            verticalCenter: parent.verticalCenter
+                        }
+                        text: "ESC  CLOSE"
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.fontSmall
+                        font.family: Theme.fontFamily
+                        opacity: Math.max(0, (root.progress - 0.75) / 0.25)
+                    }
+
+                    Rectangle {
+                        anchors {
+                            left: parent.left
+                            right: parent.right
+                            bottom: parent.bottom
+                        }
+                        height: 1
+                        color: Theme.background
+                    }
+                }
             }
         }
     }
