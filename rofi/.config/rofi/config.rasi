@@ -9,7 +9,7 @@
     g-padding: 8px;
     hl-color: #6a675fFF;
     hlt-color: #d4be98FF;
-    wbg-color: #353535;
+    wbg-color: #353535E6;
     w-border: 0px solid;
     w-border-color: #8b8478;
     w-padding: 12px;

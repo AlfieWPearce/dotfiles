@@ -93,6 +93,12 @@ Scope {
             anchors.fill: parent
 
             Rectangle {
+                anchors.fill: parent
+                color: "black"
+                opacity: 0.45 * root.progress
+            }
+
+            Rectangle {
                 width: root.originWidth + (850 - root.originWidth) * root.progress
                 height: root.originHeight + (520 - root.originHeight) * root.progress
                 x: (parent.width - width) / 2

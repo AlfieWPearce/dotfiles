@@ -116,6 +116,13 @@ Scope {
               }
           }
 
+          Rectangle {
+              anchors.fill: parent
+              color: "black"
+              opacity: 0.45 * overlay.progress
+                  * (1 - overlay.handoffProgress)
+          }
+
           MouseArea {
               anchors.fill: parent
               enabled: (dashboard.opened || overlay.progress > 0.001)

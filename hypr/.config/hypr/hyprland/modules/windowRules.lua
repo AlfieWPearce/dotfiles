@@ -34,6 +34,7 @@ hl.layer_rule({
     name = "rofi-popup",
     match = { namespace = "rofi"},
     no_anim = true,
+    blur = true,
 })
 
 -- Photo-Widget
@@ -63,7 +64,8 @@ hl.window_rule({match = {title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)
 hl.layer_rule({
   name = "quickshell-island",
   match = { namespace = "quickshell" },
-  no_anim = true
+  no_anim = true,
+  blur = true,
 }) 
 
 -- Kando
