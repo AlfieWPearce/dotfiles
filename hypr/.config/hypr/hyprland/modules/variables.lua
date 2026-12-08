@@ -5,7 +5,7 @@ terminal = "kitty"
 fileManager = "kitty yazi"
 financeManager = "cd ~/projects/ledger2 && source .venv/bin/activate && python3 main.py & disown && quit"
 altFileManager = "thunar"
-menu = "rofi -show combi"
+menu = "qs ipc call rofiLauncher open"
 -- menu = "./.config/rofi/launchers/type-6/launcher.sh"
 -- Dashboard commands
 dashboard = "qs ipc call dashboard toggle"

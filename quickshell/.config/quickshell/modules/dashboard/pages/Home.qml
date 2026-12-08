@@ -1,14 +1,13 @@
-import Quickshell
+import "../../../theme"
+// import "../widgets/calendar" as CalendarWidget
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 
-import "../../../theme"
+Item {
+    // CalendarWidget.Calendar {
+    //     anchors.fill: parent
+    // }
 
-Text {
-  Layout.alignment: Qt.AlignCenter
-  text: "Welcome home."
-  color: Theme.textPrimary
-  font.pixelSize: Theme.fontLarge
-  font.weight: Font.Medium
-  font.family: Theme.fontFamily
+    anchors.fill: parent
 }

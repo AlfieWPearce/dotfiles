@@ -6,6 +6,7 @@ import "."
 Scope {
   id: root
   property var dashboardController
+  property var rofiLauncher
   property var panelWindow: null
 
   Variants {
@@ -47,6 +48,7 @@ Scope {
           id: centerWidget
           anchors.centerIn: parent
           dashboardController: root.dashboardController
+          rofiLauncher: root.rofiLauncher
           panelWindow: barWindow
         }
 
