@@ -40,7 +40,7 @@ listview {
 window {
     transparency: "real";
     width: 850px;
-    height: 520px;
+    height: 490px;
     location: north;
     anchor: north;
     y-offset: 0px;
