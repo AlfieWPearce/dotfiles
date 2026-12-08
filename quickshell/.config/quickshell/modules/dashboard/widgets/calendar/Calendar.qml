@@ -128,27 +128,6 @@ Item {
         return formatTime(event.start) + " – " + formatTime(event.end);
     }
 
-    function upcomingEvents() {
-        var now = new Date();
-        var result = [];
-        for (var i = 0; i < events.length; i++) {
-            var end = parseEventDate(events[i].end);
-            if (end && !isNaN(end.getTime()) && end > now)
-                result.push(events[i]);
-        }
-        result.sort(function(a, b) {
-            return parseEventDate(a.start) - parseEventDate(b.start);
-        });
-        return result.slice(0, eventLimit);
-    }
-
-    function upcomingEventDateLabel(event) {
-        var start = parseEventDate(event.start);
-        if (!start || isNaN(start.getTime()))
-            return "";
-        return start.toLocaleDateString(Qt.locale(), "ddd, d MMM") + " · " + eventTimeLabel(event);
-    }
-
     function changeMonth(offset) {
         var newMonth = new Date(year, month + offset, 1);
         var newDay = Math.min(selectedDate.getDate(), new Date(newMonth.getFullYear(), newMonth.getMonth() + 1, 0).getDate());
@@ -490,7 +469,7 @@ Item {
                         Layout.fillWidth: true
 
                         Text {
-                            text: "Upcoming events"
+                            text: root.selectedDate.toLocaleDateString(Qt.locale(), "dddd, d MMMM")
                             color: Theme.textPrimary
                             font.pixelSize: 14
                             font.weight: Font.Bold
@@ -498,7 +477,7 @@ Item {
                         }
 
                         Text {
-                            text: root.monthNames[root.month] + " " + root.year
+                            text: root.selectedIsToday ? "Today's events" : "Events for selected day"
                             color: Theme.textPrimary
                             opacity: 0.55
                             font.pixelSize: 10
@@ -507,7 +486,7 @@ Item {
                     }
 
                     Text {
-                        text: root.upcomingEvents().length + " events"
+                        text: root.eventsForDate(root.selectedDate).length + " events"
                         color: Theme.textPrimary
                         opacity: 0.6
                         font.pixelSize: 11
@@ -543,8 +522,8 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
-                        visible: !root.loading && root.errorMessage.length === 0 && root.upcomingEvents().length === 0
-                        text: "No upcoming events this month"
+                        visible: !root.loading && root.errorMessage.length === 0 && root.eventsForDate(root.selectedDate).length === 0
+                        text: "No events for this day"
                         color: Theme.textPrimary
                         opacity: 0.5
                         font.pixelSize: 12
@@ -558,7 +537,7 @@ Item {
                         clip: true
                         spacing: 6
                         visible: !root.loading && root.errorMessage.length === 0
-                        model: root.upcomingEvents()
+                        model: root.eventsForDate(root.selectedDate)
 
                         delegate: Rectangle {
                             required property var modelData
@@ -599,7 +578,7 @@ Item {
 
                                     Text {
                                         Layout.fillWidth: true
-                                        text: root.upcomingEventDateLabel(modelData) + " · " + (modelData.calendarName || "Calendar")
+                                        text: (modelData.calendarName || "Calendar") + " · " + root.eventTimeLabel(modelData)
                                         color: Theme.textPrimary
                                         opacity: 0.55
                                         font.pixelSize: 10
