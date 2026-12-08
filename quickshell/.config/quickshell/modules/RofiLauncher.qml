@@ -3,6 +3,8 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 
+import "../theme"
+
 Scope {
     id: root
 
@@ -42,6 +44,8 @@ Scope {
         command: ["rofi", "-show", "combi"]
 
         onExited: (exitCode, exitStatus) => {
+            rofiReadyDelay.stop()
+
             if (exitCode > 1)
                 console.error("Rofi exited with code:", exitCode)
 
@@ -62,7 +66,7 @@ Scope {
             right: true
         }
         exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
         visible: root.animating
@@ -73,14 +77,16 @@ Scope {
             anchors.fill: parent
 
             Rectangle {
-                width: root.originWidth + (800 - root.originWidth) * root.progress
-                height: root.originHeight + (430 - root.originHeight) * root.progress
+                width: root.originWidth + (850 - root.originWidth) * root.progress
+                height: root.originHeight + (520 - root.originHeight) * root.progress
                 x: (parent.width - width) / 2
                 y: ((30 - root.originHeight) / 2) * (1 - root.progress)
-                    + 20 * root.progress
                 clip: true
-                color: "#45403dcc"
-                radius: 8
+                color: Theme.background
+                radius: Theme.radiusMedium
+                    + (Theme.radiusLarge - Theme.radiusMedium) * root.progress
+                topLeftRadius: Theme.radiusMedium * (1 - root.progress)
+                topRightRadius: Theme.radiusMedium * (1 - root.progress)
             }
         }
     }
@@ -95,9 +101,15 @@ Scope {
         easing.type: Easing.InOutCubic
 
         onFinished: {
-            root.animating = false
             rofiProcess.running = true
+            rofiReadyDelay.start()
         }
+    }
+
+    Timer {
+        id: rofiReadyDelay
+        interval: 1200
+        onTriggered: root.animating = false
     }
 
     NumberAnimation {

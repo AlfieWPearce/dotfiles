@@ -9,7 +9,7 @@
     g-padding: 8px;
     hl-color: #6a675fFF;
     hlt-color: #d4be98FF;
-    wbg-color: #45403dCC;
+    wbg-color: #353535;
     w-border: 0px solid;
     w-border-color: #8b8478;
     w-padding: 12px;
@@ -39,12 +39,12 @@ listview {
 
 window {
     transparency: "real";
-    width: 800px;
-    height: 430px;
+    width: 850px;
+    height: 520px;
     location: north;
     anchor: north;
-    y-offset: 20px;
-    border-radius: @b-radius;
+    y-offset: 0px;
+    border-radius: 0px 0px 12px 12px;
     background-color: @wbg-color;
     border: @w-border;
     border-color: @w-border-color;
