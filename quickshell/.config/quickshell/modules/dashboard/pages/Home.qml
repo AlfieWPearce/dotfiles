@@ -58,14 +58,14 @@ Item {
         }
 
         Rectangle {
-            Layout.preferredWidth: 500
-            Layout.preferredHeight: 470
+            Layout.preferredWidth: 460
+            Layout.preferredHeight: 280
             radius: Theme.radiusLarge
             color: Theme.backgroundSecondary
 
             CalendarWidget.Calendar {
                 anchors.fill: parent
-                anchors.margins: Theme.spacingLarge
+                anchors.margins: Theme.spacingMedium
                 pythonExecutable: Qt.resolvedUrl(
                     "../widgets/calendar/.venv/bin/python"
                 ).toString().replace("file://", "")

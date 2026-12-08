@@ -28,6 +28,7 @@ Item {
     // --------------------------------------------------
 
     id: root
+    clip: true
 
     // Change this to the Python executable in your venv.
     // Example: "/path/to/calendar/.venv/bin/python"
@@ -250,11 +251,11 @@ Item {
         // ----------------------------------------------
 
         anchors.fill: parent
-        spacing: 12
+        spacing: Theme.spacingSmall
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 34
+            Layout.preferredHeight: 30
 
             Text {
                 text: root.monthNames[root.month] + " " + root.year
@@ -323,7 +324,7 @@ Item {
                     anchors.centerIn: parent
                     text: "Today"
                     color: Theme.textPrimary
-                    font.pixelSize: 11
+                    font.pixelSize: 10
                     font.family: Theme.fontFamily
                 }
 
@@ -342,18 +343,19 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: Theme.spacingLarge
+            Layout.preferredHeight: 202
+            spacing: Theme.spacingMedium
 
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                spacing: 8
+                Layout.minimumWidth: 0
+                spacing: Theme.spacingSmall
 
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 7
-                    columnSpacing: 3
+                    columnSpacing: 2
 
                     Repeater {
                         model: root.weekdayNames
@@ -376,10 +378,10 @@ Item {
                     id: calendarGrid
 
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    Layout.preferredHeight: 178
                     columns: 7
-                    columnSpacing: 3
-                    rowSpacing: 3
+                    columnSpacing: 2
+                    rowSpacing: 2
 
                     Repeater {
                         model: 42
@@ -396,8 +398,7 @@ Item {
                             readonly property var dayColours: inMonth ? root.coloursForDate(cellDate) : []
 
                             Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.minimumHeight: 32
+                            Layout.preferredHeight: 28
 
                             Rectangle {
                                 anchors.fill: parent
@@ -410,10 +411,10 @@ Item {
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     anchors.top: parent.top
-                                    anchors.topMargin: 3
+                                    anchors.topMargin: 1
                                     text: dayCell.inMonth ? String(dayCell.dayNumber) : ""
                                     color: Theme.textPrimary
-                                    font.pixelSize: 12
+                                    font.pixelSize: 11
                                     font.family: Theme.fontFamily
                                     font.weight: dayCell.isSelected ? Font.Bold : Font.Normal
                                 }
@@ -421,8 +422,8 @@ Item {
                                 Row {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     anchors.bottom: parent.bottom
-                                    anchors.bottomMargin: 3
-                                    spacing: 3
+                                    anchors.bottomMargin: 1
+                                    spacing: 2
 
                                     Repeater {
                                         model: dayCell.dayColours.slice(0, 4)
@@ -430,8 +431,8 @@ Item {
                                         delegate: Rectangle {
                                             required property string modelData
 
-                                            width: 5
-                                            height: 5
+                                            width: 4
+                                            height: 4
                                             radius: 3
                                             color: modelData
                                         }
@@ -459,7 +460,9 @@ Item {
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                spacing: 8
+                Layout.minimumWidth: 0
+                Layout.fillHeight: true
+                spacing: Theme.spacingSmall
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -469,28 +472,38 @@ Item {
                         Layout.fillWidth: true
 
                         Text {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: root.selectedDate.toLocaleDateString(Qt.locale(), "dddd, d MMMM")
                             color: Theme.textPrimary
                             font.pixelSize: 14
                             font.weight: Font.Bold
                             font.family: Theme.fontFamily
+                            elide: Text.ElideRight
                         }
 
                         Text {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: root.selectedIsToday ? "Today's events" : "Events for selected day"
                             color: Theme.textPrimary
                             opacity: 0.55
                             font.pixelSize: 10
                             font.family: Theme.fontFamily
+                            elide: Text.ElideRight
                         }
                     }
 
                     Text {
+                        Layout.preferredWidth: 62
+                        Layout.minimumWidth: 44
                         text: root.eventsForDate(root.selectedDate).length + " events"
                         color: Theme.textPrimary
                         opacity: 0.6
                         font.pixelSize: 11
                         font.family: Theme.fontFamily
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
                     }
                 }
 
@@ -535,7 +548,7 @@ Item {
 
                         anchors.fill: parent
                         clip: true
-                        spacing: 6
+                        spacing: 4
                         visible: !root.loading && root.errorMessage.length === 0
                         model: root.eventsForDate(root.selectedDate)
 
@@ -543,27 +556,28 @@ Item {
                             required property var modelData
 
                             width: eventList.width
-                            height: 48
+                            height: 42
                             radius: 8
                             color: Theme.backgroundSecondary
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 9
-                                anchors.rightMargin: 9
-                                spacing: 9
+                                anchors.leftMargin: 7
+                                anchors.rightMargin: 7
+                                spacing: 7
 
                                 Rectangle {
                                     Layout.preferredWidth: 3
                                     Layout.fillHeight: true
-                                    Layout.topMargin: 9
-                                    Layout.bottomMargin: 9
+                                    Layout.topMargin: 7
+                                    Layout.bottomMargin: 7
                                     radius: 2
                                     color: modelData.colour || modelData.color || "#818cf8"
                                 }
 
                                 ColumnLayout {
                                     Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
                                     spacing: 2
 
                                     Text {
@@ -595,7 +609,7 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 20
+            Layout.preferredHeight: 16
 
             Item {
                 Layout.fillWidth: true
