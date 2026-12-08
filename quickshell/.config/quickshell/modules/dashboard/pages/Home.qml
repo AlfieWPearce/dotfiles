@@ -1,5 +1,6 @@
 import "../../../theme"
 import "../widgets/calendar" as CalendarWidget
+import "../widgets/music" as MusicWidget
 import QtQuick
 import QtQuick.Layouts
 
@@ -56,6 +57,19 @@ Item {
                 repeat: true
                 running: true
                 onTriggered: currentTime = new Date()
+            }
+
+        }
+
+        Rectangle {
+            Layout.preferredWidth: 250
+            Layout.preferredHeight: 220
+            radius: Theme.radiusLarge
+            color: Theme.backgroundSecondary
+
+            MusicWidget.Music {
+                anchors.fill: parent
+                anchors.margins: Theme.spacingMedium
             }
 
         }
