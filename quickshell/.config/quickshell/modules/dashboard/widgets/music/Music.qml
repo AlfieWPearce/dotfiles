@@ -25,6 +25,8 @@ Item {
         return list[0];
     }
     readonly property bool hasPlayer: player !== null
+    readonly property bool hasMusic: hasPlayer
+        && player.playbackState !== MprisPlaybackState.Stopped
     readonly property real duration: hasPlayer && player.lengthSupported ? player.length : 0
     readonly property real position: hasPlayer ? player.position : 0
     readonly property real progress: duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0
@@ -235,6 +237,30 @@ Item {
                     enabled: root.hasPlayer && root.player.canTogglePlaying
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.player.togglePlaying()
+                }
+
+            }
+
+            Rectangle {
+                Layout.preferredWidth: 34
+                Layout.preferredHeight: 34
+                radius: 17
+                color: Theme.background
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰓛"
+                    color: Theme.textPrimary
+                    opacity: root.hasPlayer && root.player.canControl ? 1 : 0.3
+                    font.pixelSize: 19
+                    font.family: "Symbols Nerd Font"
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: root.hasPlayer && root.player.canControl
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: root.player.stop()
                 }
 
             }

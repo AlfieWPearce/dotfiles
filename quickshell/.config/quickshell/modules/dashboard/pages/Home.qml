@@ -1,5 +1,4 @@
 import "../../../theme"
-import "../../../services"
 import "../widgets/calendar" as CalendarWidget
 import "../widgets/music" as MusicWidget
 import QtQuick
@@ -67,9 +66,10 @@ Item {
             Layout.preferredHeight: 220
             radius: Theme.radiusLarge
             color: Theme.backgroundSecondary
-            visible: MprisService.isPlaying
+            visible: musicWidget.hasMusic
 
             MusicWidget.Music {
+                id: musicWidget
                 anchors.fill: parent
                 anchors.margins: Theme.spacingMedium
             }
