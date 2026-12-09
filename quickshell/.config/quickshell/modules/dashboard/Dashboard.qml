@@ -17,6 +17,9 @@ Scope {
     property int currentPage: 0
     property bool opened: false
 
+    readonly property real minimumTabsWidth: pages.length * 88
+        + (pages.length - 1) * 8
+
     readonly property var pages: [
         "Home",
         "Kanban",
@@ -135,7 +138,14 @@ Scope {
               id: dashboardSurface
 
               width: dashboard.originWidth
-                  + (850 - dashboard.originWidth) * overlay.progress
+                  + (Math.min(parent.width,
+                      Math.max(dashboard.minimumTabsWidth,
+                          dashboard.currentPage === 0
+                              ? homePage.implicitWidth
+                              : dashboard.currentPage === 1
+                                  ? kanbanPage.implicitWidth
+                                  : settingsPage.implicitWidth) + 36)
+                      - dashboard.originWidth) * overlay.progress
               height: dashboard.originHeight
                   + (dashboardLayout.implicitHeight + 18
                       - dashboard.originHeight) * overlay.progress
@@ -176,6 +186,7 @@ Scope {
 
                               Layout.fillWidth: true
                               Layout.fillHeight: true
+                              Layout.minimumWidth: 88
 
                               radius: 8
                               color: Theme.background

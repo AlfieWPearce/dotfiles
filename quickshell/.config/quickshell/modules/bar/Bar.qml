@@ -1,64 +1,73 @@
-import Quickshell
-import QtQuick
-
 import "."
+import QtQuick
+import Quickshell
 
 Scope {
-  id: root
-  property var dashboardController
-  property var rofiLauncher
-  property var panelWindow: null
+    id: root
 
-  Variants {
-    model: Quickshell.screens
+    property var dashboardController
+    property var rofiLauncher
+    property var panelWindow: null
 
-    PanelWindow {
-      id: barWindow
-      required property var modelData
-      screen: modelData
+    Variants {
+        model: Quickshell.screens
 
-      Component.onCompleted: {
-        if (!root.panelWindow)
-          root.panelWindow = barWindow
-      }
+        PanelWindow {
+            id: barWindow
 
-      anchors {
-        top: true
-        left: true
-        right: true
-      }
-      
-      implicitHeight: 30
-      color: "transparent"
+            required property var modelData
 
-      Item {
-        id: barContent
-        anchors.fill: parent
-        opacity: dashboardController.opened ? 0 : 1
-        enabled: !dashboardController.opened
+            screen: modelData
+            Component.onCompleted: {
+                if (!root.panelWindow)
+                    root.panelWindow = barWindow;
 
-        Behavior on opacity {
-          NumberAnimation {
-            duration: 180
-            easing.type: Easing.OutCubic
-          }
+            }
+            implicitHeight: 30
+            color: "transparent"
+
+            anchors {
+                top: true
+                left: true
+                right: true
+            }
+
+            Item {
+                id: barContent
+
+                anchors.fill: parent
+                opacity: dashboardController.opened ? 0 : 1
+                enabled: !dashboardController.opened
+
+                CenterWidget {
+                    id: centerWidget
+
+                    anchors.centerIn: parent
+                    dashboardController: root.dashboardController
+                    rofiLauncher: root.rofiLauncher
+                    panelWindow: barWindow
+                }
+
+                StatusWidget {
+                    anchors {
+                        top: parent.top
+                        right: parent.right
+                    }
+
+                }
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 180
+                        easing.type: Easing.OutCubic
+                    }
+
+                }
+
+            }
+
         }
 
-        CenterWidget {
-          id: centerWidget
-          anchors.centerIn: parent
-          dashboardController: root.dashboardController
-          rofiLauncher: root.rofiLauncher
-          panelWindow: barWindow
-        }
-
-        StatusWidget {
-          anchors {
-            top: parent.top
-            right: parent.right
-          }
-        }
-      }
     }
-  }
+
 }
