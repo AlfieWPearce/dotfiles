@@ -1,5 +1,4 @@
 import "../../../../theme"
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -42,10 +41,8 @@ Item {
         repeat: true
         running: root.hasPlayer && root.player.isPlaying
         onTriggered: {
-            if (root.hasPlayer) {
+            if (root.hasPlayer)
                 root.player.positionChanged();
-                progressRing.requestPaint();
-            }
         }
     }
 
@@ -59,110 +56,30 @@ Item {
             spacing: Theme.spacingMedium
 
             Rectangle {
-                property real progress: root.progress
-
-                Layout.preferredWidth: 100
-                Layout.preferredHeight: 100
+                Layout.preferredWidth: 88
+                Layout.preferredHeight: 88
                 radius: Theme.radiusMedium
                 color: Theme.background
                 clip: true
 
-                // Circular progress ring
-                Canvas {
-                    id: progressRing
+                Image {
+                    id: coverImage
 
                     anchors.fill: parent
-                    onPaint: {
-                        const ctx = getContext("2d");
-                        ctx.reset();
-                        const centre = width / 2;
-                        const radius = (Math.min(width, height) / 2) - 3;
-                        // Arc geometry
-                        const startAngle = 135 * Math.PI / 180;
-                        const totalAngle = 270 * Math.PI / 180;
-                        const endAngle = startAngle + totalAngle * root.progress;
-                        // Background track
-                        ctx.beginPath();
-                        ctx.arc(centre, centre, radius, startAngle, startAngle + totalAngle, false);
-                        ctx.lineWidth = 3;
-                        ctx.lineCap = "round";
-                        ctx.strokeStyle = Qt.rgba(Theme.textPrimary.r, Theme.textPrimary.g, Theme.textPrimary.b, 0.2);
-                        ctx.stroke();
-                        // Playback progress
-                        ctx.beginPath();
-                        ctx.arc(centre, centre, radius, startAngle, endAngle, false);
-                        ctx.lineWidth = 3;
-                        ctx.lineCap = "round";
-                        ctx.strokeStyle = Qt.rgba(Theme.textPrimary.r, Theme.textPrimary.g, Theme.textPrimary.b, 0.85);
-                        ctx.stroke();
-                    }
+                    source: root.hasPlayer ? root.player.trackArtUrl : ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                    visible: status === Image.Ready
                 }
 
-                // Record body
-                Rectangle {
-                    id: recordBody
-
+                Text {
                     anchors.centerIn: parent
-                    width: parent.width - 12
-                    height: parent.height - 12
-                    radius: width / 2
-                    color: "#171717"
-                    clip: true
-
-                    // Album artwork
-                    Image {
-                        id: coverImage
-
-                        anchors.fill: parent
-                        source: root.hasPlayer ? root.player.trackArtUrl : ""
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: true
-                        // The image is displayed through OpacityMask instead.
-                        visible: false
-                    }
-
-                    // Circular artwork mask
-                    OpacityMask {
-                        anchors.fill: parent
-                        source: coverImage
-                        visible: coverImage.status === Image.Ready
-
-                        maskSource: Item {
-                            width: recordBody.width
-                            height: recordBody.height
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: width / 2
-                                color: "white"
-                            }
-
-                        }
-
-                    }
-
-                    // Fallback when no artwork is available
-                    Text {
-                        anchors.centerIn: parent
-                        visible: coverImage.status !== Image.Ready
-                        text: "♫"
-                        color: Theme.textPrimary
-                        opacity: 0.5
-                        font.pixelSize: 36
-                    }
-
-                    // Centre spindle
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 9
-                        height: 9
-                        radius: width / 2
-                        color: "#171717"
-                        border.width: 2
-                        border.color: "#aaaaaa"
-                    }
-
+                    visible: !coverImage.visible
+                    text: "♫"
+                    color: Theme.textPrimary
+                    opacity: 0.4
+                    font.pixelSize: 36
                 }
 
             }
