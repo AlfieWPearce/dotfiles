@@ -64,8 +64,14 @@ current user (`0600`). Do not share it or add it to version control.
 
 The requested scopes allow the script to list calendars and read/write
 calendar events. If you revoke the app's access in your Google Account or need
-to authorize a different account, remove the local `token.json` and run the
-`auth` command again.
+to authorize a different account, run the `auth` command again. It starts a
+fresh sign-in without trying to use the cached token and replaces `token.json`
+after authorization succeeds.
+
+If a calendar command reports `invalid_grant`, Google has rejected the saved
+refresh token even if the local JSON file is present and readable. Run
+`python3 google_calendar.py auth` from this directory and complete the browser
+sign-in. No client secret or token contents need to be edited manually.
 
 ## Commands
 

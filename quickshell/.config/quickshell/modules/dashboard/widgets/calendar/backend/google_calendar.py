@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -30,13 +31,21 @@ SCOPES = [
 # Auth
 
 
-def get_service():
+def get_service(force_auth=False):
     creds = None
-    if TOKEN_FILE.exists():
+    if not force_auth and TOKEN_FILE.exists():
         creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
+            try:
+                creds.refresh(Request())
+            except RefreshError as error:
+                if "invalid_grant" in str(error):
+                    raise RuntimeError(
+                        "Google rejected the saved authorization. Run "
+                        "`python3 google_calendar.py auth` to sign in again."
+                    ) from error
+                raise
         else:
             if not CREDENTIALS_FILE.exists():
                 raise FileNotFoundError(
@@ -299,7 +308,7 @@ def main():
     args = parser.parse_args()
 
     try:
-        service = get_service()
+        service = get_service(force_auth=args.command == "auth")
 
         if args.command == "auth":
             output({"success": True, "message": "Authenticated!"})
