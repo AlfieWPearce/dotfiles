@@ -9,6 +9,7 @@ Item {
 
     property var dashboardController
     property var rofiLauncher
+    property var quickNoteController
     property var panelWindow
 
     readonly property bool musicPlaying: MprisService.isPlaying
@@ -17,15 +18,18 @@ Item {
     implicitWidth: contentWidth + Theme.paddingHorizontal * 2
     implicitHeight: 30 + Theme.paddingVertical * 2
 
-    function updateRofiOrigin() {
+    function updateOrigins() {
         if (root.rofiLauncher)
             root.rofiLauncher.setOrigin(
                 root.panelWindow, root.implicitWidth, root.implicitHeight)
+        if (root.quickNoteController)
+            root.quickNoteController.setOrigin(
+                root.panelWindow, root.implicitWidth, root.implicitHeight)
     }
 
-    Component.onCompleted: updateRofiOrigin()
-    onImplicitWidthChanged: updateRofiOrigin()
-    onImplicitHeightChanged: updateRofiOrigin()
+    Component.onCompleted: updateOrigins()
+    onImplicitWidthChanged: updateOrigins()
+    onImplicitHeightChanged: updateOrigins()
 
     TapHandler {
         enabled: root.dashboardController && !root.dashboardController.opened

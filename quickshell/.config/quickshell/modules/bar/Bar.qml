@@ -7,6 +7,7 @@ Scope {
 
     property var dashboardController
     property var rofiLauncher
+    property var quickNoteController
     property var panelWindow: null
 
     Variants {
@@ -45,6 +46,7 @@ Scope {
                     anchors.centerIn: parent
                     dashboardController: root.dashboardController
                     rofiLauncher: root.rofiLauncher
+                    quickNoteController: root.quickNoteController
                     panelWindow: barWindow
                 }
 

@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -11,6 +12,8 @@ Scope {
 
     property var anchorWindow: null
     property bool opened: false
+    property real originWidth: 180
+    property real originHeight: 38
     property string pendingText: ""
     property string errorText: ""
 
@@ -54,6 +57,14 @@ Scope {
         "    entry = '\\n\\n- [ ] ### ' + task + '\\n'\n" +
         "    text = text[:pos].rstrip() + entry + text[pos:].lstrip('\\n')\n" +
         "    path.write_text(text, encoding='utf-8')"
+
+    function setOrigin(window, width, height) {
+        if (window)
+            anchorWindow = window
+
+        originWidth = Math.max(width, 1)
+        originHeight = Math.max(height, 1)
+    }
 
     function open() {
         opened = true
@@ -139,7 +150,7 @@ Scope {
             if (exitCode === 0) {
                 noteArea.clear()
                 root.pendingText = ""
-                root.opened = false
+                root.close()
                 root.errorText = ""
             } else {
                 root.errorText = "Save failed (exit code: " + exitCode + ")"
@@ -172,170 +183,218 @@ Scope {
         }
     }
 
-    PopupWindow {
+    PanelWindow {
         id: popup
 
-        anchor.window: root.anchorWindow
-        anchor.rect.x: root.anchorWindow
-            ? (root.anchorWindow.width - width) / 2 : 0
-        anchor.rect.y: 0
+        screen: root.anchorWindow
+            ? root.anchorWindow.screen : Quickshell.screens[0]
+        anchors {
+            top: true
+            bottom: true
+            left: true
+            right: true
+        }
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: root.opened
+            ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-        width: 540
-        height: 340
-
-        visible: root.opened
+        visible: root.opened || overlay.progress > 0.001
         color: "transparent"
-        grabFocus: true
 
-        onVisibleChanged: {
-            if (visible) {
-                noteArea.text = ""
-                root.errorText = ""
-                Qt.callLater(() => noteArea.forceActiveFocus())
-            }
-        }
-
-        // Keyboard shortcuts
-        Shortcut {
-            sequence: "Escape"
-            onActivated: root.close()
-        }
-
-        Shortcut {
-            sequence: "Ctrl+Return"
-            onActivated: root.save()
-        }
-
-        Shortcut {
-            sequence: "Ctrl+Enter"
-            onActivated: root.save()
-        }
-
-        Rectangle {
+        Item {
+            id: overlay
             anchors.fill: parent
-            radius: Theme.radiusLarge
-            topLeftRadius: 0
-            topRightRadius: 0
-            color: Theme.background
-            // border.color: Theme.backgroundSecondary
-            // border.width: 1
+            property real progress: root.opened ? 1 : 0
 
-            ColumnLayout {
+            Behavior on progress {
+                NumberAnimation {
+                    duration: 260
+                    easing.type: Easing.InOutCubic
+                }
+            }
+
+            Rectangle {
                 anchors.fill: parent
-                anchors.margins: 18
-                spacing: 12
+                color: "black"
+                opacity: 0.45 * overlay.progress
 
-                // Header
-                RowLayout {
-                    Layout.fillWidth: true
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.AllButtons
+                    enabled: root.opened || overlay.progress > 0.001
+                    onClicked: root.close()
+                }
+            }
 
-                    Text {
-                        text: "Quick Note"
-                        color: Theme.textPrimary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontLarge
-                        font.bold: true
-                    }
+            Shortcut {
+                sequence: "Escape"
+                enabled: root.opened
+                onActivated: root.close()
+            }
 
-                    Item {
+            Rectangle {
+                id: quickNoteSurface
+
+                width: root.originWidth
+                    + (540 - root.originWidth) * overlay.progress
+                height: root.originHeight
+                    + (340 - root.originHeight) * overlay.progress
+                x: (parent.width - width) / 2
+                y: ((30 - root.originHeight) / 2) * (1 - overlay.progress)
+                clip: true
+                radius: Theme.radiusMedium
+                    + (Theme.radiusLarge - Theme.radiusMedium) * overlay.progress
+                topLeftRadius: Theme.radiusMedium * (1 - overlay.progress)
+                topRightRadius: Theme.radiusMedium * (1 - overlay.progress)
+                color: Theme.background
+
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.AllButtons
+                }
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    spacing: 12
+                    opacity: Math.max(0, (overlay.progress - 0.4) / 0.6)
+                    enabled: root.opened && overlay.progress > 0.95
+
+                    RowLayout {
                         Layout.fillWidth: true
+
+                        Text {
+                            text: "Quick Note"
+                            color: Theme.textPrimary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontLarge
+                            font.bold: true
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                        }
+
+                        Text {
+                            text: "ESC to close"
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                        }
                     }
 
-                    Text {
-                        text: "ESC to close"
-                        color: Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                    }
-                }
+                    ComboBox {
+                        id: destinationSelector
 
-                ComboBox {
-                    id: destinationSelector
-
-                    Layout.fillWidth: true
-
-                    model: root.destinations
-                    textRole: "label"
-
-                    currentIndex: root.destinationIndex
-
-                    enabled: !writerProcess.running
-                        && root.destinations.length > 0
-
-                    onActivated: index => {
-                        root.destinationIndex = index
-                    }
-                }
-
-                // Editor
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-
-                    radius: Theme.radiusMedium
-                    color: Theme.backgroundSecondary
-
-                    TextArea {
-                        id: noteArea
-
-                        anchors.fill: parent
-                        anchors.margins: 8
-
-                        placeholderText: "What's on your mind?"
-                        placeholderTextColor: Theme.textSecondary
-
-                        color: Theme.textPrimary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontNormal
-
-                        wrapMode: TextEdit.Wrap
-                        selectByMouse: true
-
-                        background: null
-                    }
-                }
-
-                // Footer
-                RowLayout {
-                    Layout.fillWidth: true
-
-                    Text {
-                        text: root.errorText || "Ctrl + Enter to save"
-                        color: root.errorText
-                            ? "#ff7777"
-                            : Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSmall
-                    }
-
-                    Item {
                         Layout.fillWidth: true
-                    }
 
-                    Button {
-                        text: "Open in Obsidian"
-                        enabled: root.destinations.length > 0
-                        onClicked: root.openSelectedInObsidian()
-                    }
-                
-                    Button {
-                        text: "Cancel"
-                        enabled: !writerProcess.running
-                        onClicked: root.close()
-                    }
+                        model: root.destinations
+                        textRole: "label"
 
-                    Button {
-                        text: writerProcess.running ? "Saving..." : "Save"
+                        currentIndex: root.destinationIndex
 
                         enabled: !writerProcess.running
-                            && noteArea.text.trim().length > 0
                             && root.destinations.length > 0
 
-                        onClicked: root.save()
+                        onActivated: index => {
+                            root.destinationIndex = index
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        radius: Theme.radiusMedium
+                        color: Theme.backgroundSecondary
+
+                        TextArea {
+                            id: noteArea
+
+                            anchors.fill: parent
+                            anchors.margins: 8
+
+                            placeholderText: "What's on your mind?"
+                            placeholderTextColor: Theme.textSecondary
+
+                            color: Theme.textPrimary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontNormal
+
+                            wrapMode: TextEdit.Wrap
+                            selectByMouse: true
+
+                            background: null
+
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        Text {
+                            text: root.errorText || "Ctrl + Enter to save"
+                            color: root.errorText
+                                ? "#ff7777"
+                                : Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                        }
+
+                        Button {
+                            text: "Open in Obsidian"
+                            enabled: root.destinations.length > 0
+                            onClicked: root.openSelectedInObsidian()
+                        }
+
+                        Button {
+                            text: "Cancel"
+                            enabled: !writerProcess.running
+                            onClicked: root.close()
+                        }
+
+                        Button {
+                            text: writerProcess.running ? "Saving..." : "Save"
+
+                            enabled: !writerProcess.running
+                                && noteArea.text.trim().length > 0
+                                && root.destinations.length > 0
+
+                            onClicked: root.save()
+                        }
+                    }
+                }
+            }
+
+            Shortcut {
+                sequence: "Ctrl+Return"
+                enabled: root.opened
+                onActivated: root.save()
+            }
+
+            Shortcut {
+                sequence: "Ctrl+Enter"
+                enabled: root.opened
+                onActivated: root.save()
+            }
+
+            Connections {
+                target: root
+                function onOpenedChanged() {
+                    if (root.opened) {
+                        noteArea.text = ""
+                        root.errorText = ""
+                        Qt.callLater(() => noteArea.forceActiveFocus())
                     }
                 }
             }
         }
     }
+
 }
 

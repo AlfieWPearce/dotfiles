@@ -23,6 +23,7 @@ ShellRoot {
       id: bar
       dashboardController: dashboard
       rofiLauncher: rofiController
+      quickNoteController: quickNoteController
     }
     Dashboard {
       id: dashboard
@@ -31,6 +32,7 @@ ShellRoot {
     }
 
     QuickNote {
+      id: quickNoteController
       anchorWindow: bar.panelWindow
     }
 
