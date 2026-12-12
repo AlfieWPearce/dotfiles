@@ -51,6 +51,11 @@ Singleton {
           activePlayer.previous()
   }
 
+  function stop() {
+      if (activePlayer && activePlayer.canControl)
+          activePlayer.stop()
+  }
+
   function raisePlayer() {
       if (activePlayer && activePlayer.canRaise)
           activePlayer.raise()

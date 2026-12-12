@@ -7,8 +7,17 @@ import Quickshell
 import "modules"
 import "modules/bar"
 import "modules/dashboard"
+import "services"
 
 ShellRoot {
+    IpcHandler {
+      target: "media"
+
+      function stop() {
+        MprisService.stop()
+      }
+    }
+
     Bar {
       id: bar
       dashboardController: dashboard

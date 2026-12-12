@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Mpris
+import "../../../services"
 
 Item {
     id: root
@@ -260,7 +261,7 @@ Item {
                     anchors.fill: parent
                     enabled: root.hasPlayer && root.player.canControl
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: root.player.stop()
+                    onClicked: MprisService.stop()
                 }
 
             }

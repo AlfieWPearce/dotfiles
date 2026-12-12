@@ -180,4 +180,4 @@ hl.bind("XF86AudioPause", hl.dsp.exec_cmd("swayosd-client --playerctl play-pause
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("swayosd-client --playerctl play-pause"), { locked = true })
 hl.bind("pause", hl.dsp.exec_cmd("swayosd-client --playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
-hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"))
+hl.bind("XF86AudioStop", hl.dsp.exec_cmd("qs ipc call media stop"), { locked = true })
