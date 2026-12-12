@@ -4,6 +4,7 @@
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "modules"
 import "modules/bar"
 import "modules/dashboard"

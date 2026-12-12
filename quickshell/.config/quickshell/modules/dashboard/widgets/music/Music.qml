@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Mpris
-import "../../../services"
+import "../../../../services"
 
 Item {
     id: root
