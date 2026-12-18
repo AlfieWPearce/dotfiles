@@ -88,11 +88,15 @@ vim.pack.add({ --local plugins
   --LSP
   { src = "https://github.com/nvim-treesitter/nvim-treesitter" },
   { src = "https://github.com/neovim/nvim-lspconfig" },
+  --Formatting
+  { src = "https://github.com/stevearc/conform.nvim" },
   --Notes
   { src = "https://github.com/MeanderingProgrammer/render-markdown.nvim" },
   --UI
   { src = "https://github.com/stevearc/aerial.nvim" },
-  { src = "https://github.com/akinsho/bufferline.nvim" }
+  { src = "https://github.com/akinsho/bufferline.nvim" },
+  --Rust
+  { src = "https://github.com/Saecki/crates.nvim"}
 })
 require "mini.icons".setup()
 require "mini.pick".setup({ source = { files = { tool = { "fd", "--type", "f", "--hidden", "--exclude", ".git" } } } })
@@ -106,10 +110,24 @@ MiniMisc.setup()
 MiniMisc.setup_auto_root()
 --LSP servers
 require "nvim-treesitter.config".setup({
-  ensure_installed = { "lua", "python", "c", "cpp", "c_sharp", "html", "css", "javascript", "typescript", "jsx", "tsx", "astro", "json", "markdown", "markdown_inline", "bash" },
+  ensure_installed = { "rust", "lua", "python", "c", "cpp", "c_sharp", "html", "css", "javascript", "typescript", "jsx", "tsx", "astro", "json", "markdown", "markdown_inline", "bash" },
   highlight = { enable = true }
 })
-vim.lsp.enable({ "lua_ls", "basedpyright", "clangd", "omnisharp", "html", "cssls", "ts_ls", "astro", "marksman", "jsonls", "bashls", "emmetls" })
+-- Rust LSP configuration
+vim.lsp.config("rust_analyzer", {
+  settings = {
+    ["rust-analyzer"] = {
+      cargo = {allFeatures = true},
+      check = {command = "clippy"},
+      procMacro = {enable = true},
+      inlayHints = {
+        typeHints = {enable = true},
+        parameterHints = {enable = true},
+      },
+    },
+  },
+})
+vim.lsp.enable({ "rust_analyzer", "lua_ls", "basedpyright", "clangd", "omnisharp", "html", "cssls", "ts_ls", "astro", "marksman", "jsonls", "bashls", "emmetls" })
 vim.api.nvim_create_autocmd('LspAttach', { --lsp autocompletion
   callback = function(ev)
     local client = vim.lsp.get_client_by_id(ev.data.client_id)
@@ -137,5 +155,6 @@ package.path = os.getenv("HOME") .. "/.config/nvim/?.lua;" .. package.path
 require "execution"
 require "plugins.aerial"
 require "plugins.bufferline"
+require "plugins.rust"
 --appearance
 vim.cmd("colorscheme kanagawa-wave")
