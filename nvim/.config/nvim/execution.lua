@@ -11,8 +11,6 @@ local function run_cargo(args)
 
   vim.cmd("botright 12new")
 
-  vim.bo.buftype = "nofile"
-  vim.bo.bufhidden = "hide"
   vim.bo.swapfile = false
 
   local command = vim.list_extend({ "cargo" }, args)
@@ -29,6 +27,7 @@ local function run_cargo(args)
       end)
     end,
   })
+  vim.bo.bufhidden = "hide"
 
   if job <= 0 then
     vim.notify("Failed to start Cargo!", vim.log.levels.ERROR)
@@ -110,3 +109,17 @@ vim.keymap.set("n", "<leader>rf", function()
   run_cargo({ "fmt" })
 end, { desc = "Cargo: Format" })
 
+-- Testing
+vim.keymap.set("n", "<leader>rt", function()
+  run_cargo({ "test" })
+end, { desc = "Cargo: Run all tests" })
+
+vim.keymap.set("n", "<leader>rT", function()
+  local filter = vim.fn.input("Test name: ")
+
+  if filter == "" then
+    return
+  end
+
+  run_cargo({ "test", filter })
+end, { desc = "Cargo: Run specific test" })

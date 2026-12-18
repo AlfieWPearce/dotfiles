@@ -142,7 +142,7 @@ vim.api.nvim_create_autocmd('LspAttach', { --lsp autocompletion
     vim.keymap.set('n', '<leader>lf', vim.lsp.buf.format, { buffer = ev.buf, desc = 'LSP: Format file' })
     vim.keymap.set('n', 'gd', vim.lsp.buf.definition, { buffer = ev.buf, desc = 'LSP: view definition' })
     vim.keymap.set('n', 'gr', vim.lsp.buf.references, { buffer = ev.buf, desc = 'LSP: view references' })
-    vim.keymap.set('n', '<K>', vim.lsp.buf.hover, { buffer = ev.buf, desc = 'LSP: View hover' })
+    vim.keymap.set('n', 'K', vim.lsp.buf.hover, { buffer = ev.buf, desc = 'LSP: View hover' })
     vim.keymap.set('n', '<leader>rn', vim.lsp.buf.rename, { buffer = ev.buf, desc = 'LSP: Rename symbol' })
     vim.keymap.set('n', '<leader>ca', vim.lsp.buf.code_action, { buffer = ev.buf, desc = 'LSP: Code action' })
   end,
