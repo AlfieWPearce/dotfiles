@@ -96,7 +96,11 @@ vim.pack.add({ --local plugins
   { src = "https://github.com/stevearc/aerial.nvim" },
   { src = "https://github.com/akinsho/bufferline.nvim" },
   --Rust
-  { src = "https://github.com/Saecki/crates.nvim"}
+  { src = "https://github.com/Saecki/crates.nvim"},
+  -- Debugging
+  { src = "https://github.com/mfussenegger/nvim-dap" },
+  { src = "https://github.com/nvim-neotest/nvim-nio" },
+  { src = "https://github.com/rcarriga/nvim-dap-ui" },
 })
 require "mini.icons".setup()
 require "mini.pick".setup({ source = { files = { tool = { "fd", "--type", "f", "--hidden", "--exclude", ".git" } } } })
@@ -156,5 +160,6 @@ require "execution"
 require "plugins.aerial"
 require "plugins.bufferline"
 require "plugins.rust"
+require "plugins.debug"
 --appearance
 vim.cmd("colorscheme kanagawa-wave")
