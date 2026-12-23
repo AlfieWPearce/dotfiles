@@ -28,6 +28,7 @@ Item {
     property string createKind: "note"
     property string pendingDestinationPath: ""
     property string createError: ""
+    property int deletingColumnIndex: -1
 
     readonly property var selectedDestination: destinationIndex >= 0
         && destinationIndex < destinations.length
@@ -109,6 +110,23 @@ Item {
         "        text += '\\n\\n' + after\n" +
         "    path.write_text(text, encoding='utf-8')\n" +
         "    print(path)\n" +
+        "elif mode == 'delete-column':\n" +
+        "    path, name = Path(sys.argv[2]), sys.argv[3]\n" +
+        "    text = path.read_text(encoding='utf-8')\n" +
+        "    headings = list(heading_re.finditer(text))\n" +
+        "    for number, heading in enumerate(headings):\n" +
+        "        if heading.group(1).strip() != name:\n" +
+        "            continue\n" +
+        "        end = headings[number + 1].start() if number + 1 < len(headings) else len(text)\n" +
+        "        settings = re.search(r'(?m)^%%\\s*kanban:settings', text[heading.end():end])\n" +
+        "        if settings:\n" +
+        "            end = heading.end() + settings.start()\n" +
+        "        text = text[:heading.start()] + text[end:]\n" +
+        "        path.write_text(text, encoding='utf-8')\n" +
+        "        print(path)\n" +
+        "        break\n" +
+        "    else:\n" +
+        "        raise ValueError('Could not find Kanban column: ' + name)\n" +
         "elif mode == 'move-card':\n" +
         "    path, source_name, source_card, target_name, expected_title = sys.argv[2:7]\n" +
         "    source_card = int(source_card)\n" +
@@ -374,6 +392,32 @@ Item {
         } else {
             openCreateDialog("board")
         }
+    }
+
+    function requestDeleteColumn(columnIndex) {
+        if (saveProcess.running || columnIndex < 0 || columnIndex >= columns.length)
+            return
+
+        deletingColumnIndex = columnIndex
+        deleteColumnDialog.open()
+    }
+
+    function deleteColumn() {
+        const destination = selectedDestination
+        if (!destination || destination.kind !== "kanban" || saveProcess.running
+                || deletingColumnIndex < 0
+                || deletingColumnIndex >= columns.length)
+            return
+
+        writeKind = "kanban"
+        writePath = destination.path
+        statusText = "Deleting column..."
+        saveProcess.command = [
+            "python3", "-c", backendScript,
+            "delete-column", destination.path,
+            columns[deletingColumnIndex].name
+        ]
+        saveProcess.running = true
     }
 
     Component.onCompleted: {
@@ -804,6 +848,75 @@ Item {
         onOpened: createNameField.forceActiveFocus()
     }
 
+    Dialog {
+        id: deleteColumnDialog
+
+        modal: true
+        width: 420
+        padding: 20
+        standardButtons: Dialog.NoButton
+
+        background: Rectangle {
+            color: Theme.background
+            radius: Theme.radiusLarge
+            border.width: 1
+            border.color: "#5b5b5b"
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 16
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Text {
+                    Layout.fillWidth: true
+                    text: "Delete column group?"
+                    color: Theme.textPrimary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 20
+                    font.bold: true
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: "Delete \"" + (root.deletingColumnIndex >= 0
+                        && root.deletingColumnIndex < root.columns.length
+                            ? root.columns[root.deletingColumnIndex].name : "")
+                        + "\" and all of its cards from this Markdown file?"
+                    color: Theme.textSecondary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    wrapMode: Text.Wrap
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.spacingMedium
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Button {
+                    text: "Cancel"
+                    onClicked: deleteColumnDialog.close()
+                }
+
+                Button {
+                    text: saveProcess.running ? "Deleting..." : "Delete column"
+                    enabled: !saveProcess.running
+                    onClicked: {
+                        deleteColumnDialog.close()
+                        root.deleteColumn()
+                    }
+                }
+            }
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: Theme.spacingMedium
@@ -1039,14 +1152,24 @@ Item {
                                 anchors.margins: Theme.spacingMedium
                                 spacing: Theme.spacingMedium
 
-                                Text {
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    text: column.modelData.name
-                                    color: Theme.textPrimary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontLarge
-                                    font.bold: true
-                                    elide: Text.ElideRight
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: column.modelData.name
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontLarge
+                                        font.bold: true
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Button {
+                                        text: "Delete"
+                                        enabled: !saveProcess.running
+                                        onClicked: root.requestDeleteColumn(column.index)
+                                    }
                                 }
 
                                 Rectangle {
