@@ -38,7 +38,7 @@ Item {
         "from pathlib import Path\n" +
         "vault = Path.home() / 'vault'\n" +
         "mode = sys.argv[1]\n" +
-        "heading_re = re.compile(r'^##[ \\t]+(.+?)[ \\t]*$')\n" +
+        "heading_re = re.compile(r'^##[ \\t]+(.+?)[ \\t]*$', re.M)\n" +
         "card_re = re.compile(r'^-\\s+\\[([ xX])\\]\\s+(?:###\\s+)?(.+?)\\s*$')\n" +
         "def columns_from(text):\n" +
         "    lines = text.splitlines()\n" +
@@ -88,6 +88,26 @@ Item {
         "        path.write_text(content, encoding='utf-8')\n" +
         "    else:\n" +
         "        path.write_text('', encoding='utf-8')\n" +
+        "    print(path)\n" +
+        "elif mode == 'add-column':\n" +
+        "    path, name = Path(sys.argv[2]), sys.argv[3].strip()\n" +
+        "    if not name or '\\n' in name or '\\r' in name:\n" +
+        "        raise ValueError('Enter a valid column name')\n" +
+        "    text = path.read_text(encoding='utf-8')\n" +
+        "    if not re.search(r'(?m)^kanban-plugin:\\s*board\\s*$', text):\n" +
+        "        raise ValueError('Selected file is not a Kanban board')\n" +
+        "    headings = [m.group(1).strip() for m in heading_re.finditer(text)]\n" +
+        "    if any(heading.casefold() == name.casefold() for heading in headings):\n" +
+        "        raise ValueError('A column with that name already exists')\n" +
+        "    settings = re.search(r'(?m)^%%\\s*kanban:settings', text)\n" +
+        "    insertion = settings.start() if settings else len(text)\n" +
+        "    before = text[:insertion].rstrip()\n" +
+        "    after = text[insertion:].lstrip('\\r\\n')\n" +
+        "    separator = '\\n\\n' if before else ''\n" +
+        "    text = before + separator + '## ' + name + '\\n'\n" +
+        "    if after:\n" +
+        "        text += '\\n\\n' + after\n" +
+        "    path.write_text(text, encoding='utf-8')\n" +
         "    print(path)\n" +
         "elif mode == 'move-card':\n" +
         "    path, source_name, source_card, target_name, expected_title = sys.argv[2:7]\n" +
@@ -305,11 +325,12 @@ Item {
     }
 
     function openCreateDialog(kind) {
-        createKind = kind
+        createKind = kind === "file" ? "note" : kind
         createError = ""
         pendingDestinationPath = ""
         createNameField.text = ""
-        createDialog.title = kind === "board" ? "New Kanban board" : "New Markdown file"
+        createDialog.title = kind === "column" ? "New column group"
+            : kind === "board" ? "New Kanban file" : "New file"
         createDialog.open()
     }
 
@@ -324,18 +345,24 @@ Item {
             return false
 
         createError = ""
-        createProcess.command = [
-            "python3", "-c", backendScript,
-            createKind === "board" ? "create-board" : "create-note",
-            name
-        ]
+        if (createKind === "column") {
+            createProcess.command = [
+                "python3", "-c", backendScript,
+                "add-column", selectedDestination.path, name
+            ]
+        } else {
+            createProcess.command = [
+                "python3", "-c", backendScript,
+                createKind === "board" ? "create-board" : "create-note", name
+            ]
+        }
         createProcess.running = true
         return true
     }
 
     function activateSecondaryAction() {
         if (selectedDestination && selectedDestination.kind === "kanban") {
-            openCreateDialog("board")
+            openCreateDialog("column")
         } else if (selectedDestination && selectedDestination.kind === "note") {
             noteEditing = !noteEditing
             if (noteEditing)
@@ -684,13 +711,28 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    text: root.createKind === "board"
-                        ? "A new board will be added to ~/vault/Kanban."
-                        : "A new Markdown file will be added to ~/vault."
+                    text: root.createKind === "column"
+                        ? "Add a new column group to the selected Kanban file."
+                        : root.createKind === "board"
+                            ? "A new board will be added to ~/vault/Kanban."
+                            : "A new Markdown file will be added to ~/vault."
                     color: Theme.textSecondary
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                     wrapMode: Text.Wrap
+                }
+            }
+
+            ComboBox {
+                Layout.fillWidth: true
+                visible: root.createKind !== "column"
+                model: ["Markdown file", "Kanban file"]
+                currentIndex: root.createKind === "board" ? 1 : 0
+                onActivated: index => {
+                    root.createKind = index === 1 ? "board" : "note"
+                    root.createError = ""
+                    createDialog.title = root.createKind === "board"
+                        ? "New Kanban file" : "New file"
                 }
             }
 
@@ -699,8 +741,9 @@ Item {
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: 46
-                placeholderText: root.createKind === "board"
-                    ? "Board name" : "File name"
+                placeholderText: root.createKind === "column"
+                    ? "Column name"
+                    : root.createKind === "board" ? "Kanban file name" : "Markdown file name"
                 color: Theme.textPrimary
                 placeholderTextColor: "#858585"
                 font.family: Theme.fontFamily
@@ -795,7 +838,7 @@ Item {
                 text: "New file"
                 enabled: !createProcess.running && !loadProcess.running
                     && !saveProcess.running
-                onClicked: root.openCreateDialog("note")
+                onClicked: root.openCreateDialog("file")
             }
 
             Button {
@@ -803,7 +846,9 @@ Item {
                 text: root.selectedDestination
                     && root.selectedDestination.kind === "note"
                     ? (root.noteEditing ? "Preview" : "Edit")
-                    : "New board"
+                    : root.selectedDestination
+                        && root.selectedDestination.kind === "kanban"
+                            ? "New column" : "New board"
                 enabled: !createProcess.running && !loadProcess.running
                     && !saveProcess.running
                     && (!root.selectedDestination
@@ -860,12 +905,29 @@ Item {
                         textFormat: Text.MarkdownText
                         color: Theme.textPrimary
                         linkColor: "#b8c8ff"
-                        cursorShape: hoveredLink.length > 0
-                            ? Qt.PointingHandCursor : Qt.IBeamCursor
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontNormal
                         wrapMode: Text.Wrap
-                        onLinkActivated: link => Qt.openUrlExternally(link)
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton
+                            hoverEnabled: true
+                            cursorShape: hoveredLink.length > 0
+                                ? Qt.PointingHandCursor : Qt.IBeamCursor
+                            property string hoveredLink: ""
+
+                            onPositionChanged: mouse => {
+                                hoveredLink = notePreviewText.linkAt(mouse.x, mouse.y)
+                            }
+                            onExited: hoveredLink = ""
+                            onClicked: mouse => {
+                                if (mouse.modifiers & Qt.ControlModifier) {
+                                    const link = notePreviewText.linkAt(mouse.x, mouse.y)
+                                    if (link.length > 0)
+                                        Qt.openUrlExternally(link)
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -1049,7 +1111,30 @@ Item {
                                             font.pixelSize: Theme.fontNormal
                                             linkColor: "#b8c8ff"
                                             wrapMode: Text.Wrap
-                                            onLinkActivated: link => Qt.openUrlExternally(link)
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                acceptedButtons: Qt.LeftButton
+                                                hoverEnabled: true
+                                                cursorShape: hoveredLink.length > 0
+                                                    ? Qt.PointingHandCursor
+                                                    : Qt.IBeamCursor
+                                                property string hoveredLink: ""
+
+                                                onPositionChanged: mouse => {
+                                                    hoveredLink = cardText.linkAt(
+                                                        mouse.x, mouse.y)
+                                                }
+                                                onExited: hoveredLink = ""
+                                                onClicked: mouse => {
+                                                    if (mouse.modifiers
+                                                            & Qt.ControlModifier) {
+                                                        const link = cardText.linkAt(
+                                                            mouse.x, mouse.y)
+                                                        if (link.length > 0)
+                                                            Qt.openUrlExternally(link)
+                                                    }
+                                                }
+                                            }
                                         }
 
                                         DragHandler {
