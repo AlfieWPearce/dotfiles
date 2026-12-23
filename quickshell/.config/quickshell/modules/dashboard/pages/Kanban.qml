@@ -1,14 +1,509 @@
 import Quickshell
+import Quickshell.Io
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 import "../../../theme"
 
-Text {
-  Layout.alignment: Qt.AlignCenter
-  text: "Your Kanban board will live here."
-  color: Theme.textPrimary
-  font.pixelSize: Theme.fontLarge
-  font.weight: Font.Medium
-  font.family: Theme.fontFamily
+Item {
+    id: root
+
+    readonly property real boardWidth: Math.max(900, columns.length * 240)
+    implicitWidth: boardWidth
+    implicitHeight: 540
+
+    property var destinations: []
+    property var columns: []
+    property string noteText: ""
+    property string statusText: ""
+    property int destinationIndex: -1
+    property bool pendingNoteSave: false
+    property bool loadingDestination: false
+    property string writeKind: ""
+    property string writePath: ""
+
+    readonly property var selectedDestination: destinationIndex >= 0
+        && destinationIndex < destinations.length
+            ? destinations[destinationIndex] : null
+
+    readonly property string backendScript:
+        "import json, re, sys\n" +
+        "from pathlib import Path\n" +
+        "vault = Path.home() / 'vault'\n" +
+        "mode = sys.argv[1]\n" +
+        "heading_re = re.compile(r'^##[ \\t]+(.+?)[ \\t]*$')\n" +
+        "card_re = re.compile(r'^-\\s+\\[([ xX])\\]\\s+(?:###\\s+)?(.+?)\\s*$')\n" +
+        "def columns_from(text):\n" +
+        "    lines = text.splitlines()\n" +
+        "    headings = [(i, m.group(1)) for i, line in enumerate(lines) if (m := heading_re.match(line))]\n" +
+        "    result = []\n" +
+        "    for number, (start, name) in enumerate(headings):\n" +
+        "        end = headings[number + 1][0] if number + 1 < len(headings) else len(lines)\n" +
+        "        for i in range(start + 1, end):\n" +
+        "            if re.match(r'^%%\\s*kanban:settings', lines[i]):\n" +
+        "                end = i\n" +
+        "                break\n" +
+        "        cards = []\n" +
+        "        for line in lines[start + 1:end]:\n" +
+        "            card = card_re.match(line)\n" +
+        "            if card:\n" +
+        "                cards.append({'title': card.group(2), 'checked': card.group(1).lower() == 'x'})\n" +
+        "        result.append({'name': name, 'cards': cards})\n" +
+        "    return result\n" +
+        "if mode == 'discover':\n" +
+        "    files = list(vault.glob('*.md')) + list((vault / 'Kanban').glob('*.md'))\n" +
+        "    result = []\n" +
+        "    for path in sorted(set(files)):\n" +
+        "        text = path.read_text(encoding='utf-8')\n" +
+        "        kind = 'kanban' if re.search(r'(?m)^kanban-plugin:\\s*board\\s*$', text) else 'note'\n" +
+        "        relative = str(path.relative_to(vault))\n" +
+        "        result.append({'label': ('Kanban · ' if kind == 'kanban' else 'Note · ') + relative, 'path': str(path), 'kind': kind})\n" +
+        "    print(json.dumps(result))\n" +
+        "elif mode == 'load':\n" +
+        "    path, kind = sys.argv[2:4]\n" +
+        "    text = Path(path).read_text(encoding='utf-8')\n" +
+        "    print(json.dumps({'text': text} if kind == 'note' else {'columns': columns_from(text)}))\n" +
+        "elif mode == 'save-note':\n" +
+        "    Path(sys.argv[2]).write_text(sys.argv[3], encoding='utf-8')\n" +
+        "elif mode == 'move-card':\n" +
+        "    path, source_name, source_card, target_name, expected_title = sys.argv[2:7]\n" +
+        "    source_card = int(source_card)\n" +
+        "    lines = Path(path).read_text(encoding='utf-8').splitlines(keepends=True)\n" +
+        "    def bounds(name):\n" +
+        "        starts = [(i, m.group(1)) for i, line in enumerate(lines) if (m := heading_re.match(line.rstrip('\\r\\n')))]\n" +
+        "        for number, (start, heading) in enumerate(starts):\n" +
+        "            if heading == name:\n" +
+        "                end = starts[number + 1][0] if number + 1 < len(starts) else len(lines)\n" +
+        "                for i in range(start + 1, end):\n" +
+        "                    if re.match(r'^%%\\s*kanban:settings', lines[i]):\n" +
+        "                        end = i\n" +
+        "                        break\n" +
+        "                return start, end\n" +
+        "        raise ValueError('Could not find Kanban column: ' + name)\n" +
+        "    start, end = bounds(source_name)\n" +
+        "    card_starts = [i for i in range(start + 1, end) if card_re.match(lines[i].rstrip('\\r\\n'))]\n" +
+        "    if source_card < 0 or source_card >= len(card_starts):\n" +
+        "        raise ValueError('The selected card no longer exists')\n" +
+        "    block_start = card_starts[source_card]\n" +
+        "    card_match = card_re.match(lines[block_start].rstrip('\\r\\n'))\n" +
+        "    if not card_match or card_match.group(2) != expected_title:\n" +
+        "        raise ValueError('The selected card changed; reload the board before moving it')\n" +
+        "    block_end = card_starts[source_card + 1] if source_card + 1 < len(card_starts) else end\n" +
+        "    block = lines[block_start:block_end]\n" +
+        "    del lines[block_start:block_end]\n" +
+        "    target_start, target_end = bounds(target_name)\n" +
+        "    while target_end > target_start + 1 and not lines[target_end - 1].strip():\n" +
+        "        target_end -= 1\n" +
+        "    while block and not block[-1].strip():\n" +
+        "        block.pop()\n" +
+        "    if block and not block[-1].endswith(('\\n', '\\r')):\n" +
+        "        block[-1] += '\\n'\n" +
+        "    if target_end > target_start + 1 and lines[target_end - 1].strip():\n" +
+        "        block.insert(0, '\\n')\n" +
+        "    lines[target_end:target_end] = block\n" +
+        "    Path(path).write_text(''.join(lines), encoding='utf-8')\n" +
+        "else:\n" +
+        "    raise ValueError('Unknown command: ' + mode)\n"
+
+    function loadSelected() {
+        const destination = selectedDestination
+        statusText = ""
+        pendingNoteSave = false
+        saveTimer.stop()
+        loadingDestination = Boolean(destination)
+
+        if (!destination) {
+            columns = []
+            noteText = ""
+            loadingDestination = false
+            return
+        }
+
+        columns = []
+        noteText = ""
+        loadProcess.running = false
+        loadProcess.command = [
+            "python3", "-c", backendScript,
+            "load", destination.path, destination.kind
+        ]
+        loadProcess.running = true
+    }
+
+    function saveNote() {
+        const destination = selectedDestination
+        if (!destination || destination.kind !== "note")
+            return
+
+        if (saveProcess.running) {
+            pendingNoteSave = true
+            return
+        }
+
+        writeKind = "note"
+        writePath = destination.path
+        saveProcess.command = [
+            "python3", "-c", backendScript,
+            "save-note", destination.path, noteText
+        ]
+        saveProcess.running = true
+    }
+
+    function moveCard(sourceColumn, sourceCard, targetColumn) {
+        const destination = selectedDestination
+        if (!destination || destination.kind !== "kanban" || saveProcess.running)
+            return
+        if (sourceColumn < 0 || sourceColumn >= columns.length
+                || targetColumn < 0 || targetColumn >= columns.length
+                || sourceCard < 0 || sourceCard >= columns[sourceColumn].cards.length)
+            return
+
+        const sourceName = columns[sourceColumn].name
+        const targetName = columns[targetColumn].name
+        if (sourceColumn === targetColumn
+                && sourceCard === columns[sourceColumn].cards.length - 1)
+            return
+
+        statusText = ""
+        writeKind = "kanban"
+        writePath = destination.path
+        saveProcess.command = [
+            "python3", "-c", backendScript,
+            "move-card", destination.path, sourceName, String(sourceCard), targetName,
+            columns[sourceColumn].cards[sourceCard].title
+        ]
+        saveProcess.running = true
+    }
+
+    Component.onCompleted: {
+        discoveryProcess.running = true
+    }
+
+    Process {
+        id: discoveryProcess
+
+        command: ["python3", "-c", root.backendScript, "discover"]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.destinations = JSON.parse(text)
+                    root.destinationIndex = root.destinations.length > 0 ? 0 : -1
+                    root.loadSelected()
+                    if (root.destinations.length === 0)
+                        root.statusText = "No Markdown files found in ~/vault."
+                } catch (error) {
+                    root.statusText = "Failed to read Markdown destinations."
+                    console.error(error)
+                }
+            }
+        }
+
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0) {
+                root.statusText = "Could not scan ~/vault (exit code: " + exitCode + ")."
+                console.error("Kanban destination discovery failed:", exitCode, exitStatus)
+            }
+        }
+    }
+
+    Process {
+        id: loadProcess
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const result = JSON.parse(text)
+                    if (root.selectedDestination
+                            && root.selectedDestination.kind === "note") {
+                        root.noteText = result.text
+                    } else {
+                        root.columns = result.columns || []
+                    }
+                    root.loadingDestination = false
+                } catch (error) {
+                    root.loadingDestination = false
+                    root.statusText = "Failed to read the selected Markdown file."
+                    console.error(error)
+                }
+            }
+        }
+
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0) {
+                root.loadingDestination = false
+                root.statusText = "Could not open the selected Markdown file (exit code: "
+                    + exitCode + ")."
+                console.error("Kanban destination load failed:", exitCode, exitStatus)
+            }
+        }
+    }
+
+    Process {
+        id: saveProcess
+
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0) {
+                root.statusText = root.selectedDestination
+                    && root.selectedDestination.path === root.writePath
+                    && root.writeKind === "note"
+                        ? "Saved" : ""
+                if (root.selectedDestination
+                        && root.selectedDestination.path === root.writePath
+                        && root.writeKind === "kanban")
+                    root.loadSelected()
+            } else {
+                root.statusText = "Save failed (exit code: " + exitCode + ")."
+                console.error("Kanban Markdown write failed:", exitCode, exitStatus)
+            }
+
+            if (root.pendingNoteSave && root.selectedDestination
+                    && root.selectedDestination.kind === "note"
+                    && root.selectedDestination.path === root.writePath) {
+                root.pendingNoteSave = false
+                saveTimer.restart()
+            } else {
+                root.pendingNoteSave = false
+            }
+        }
+    }
+
+    Timer {
+        id: saveTimer
+
+        interval: 500
+        repeat: false
+        onTriggered: root.saveNote()
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: Theme.spacingMedium
+
+        ComboBox {
+            id: destinationSelector
+
+            Layout.fillWidth: true
+            model: root.destinations
+            textRole: "label"
+            currentIndex: root.destinationIndex
+            enabled: root.destinations.length > 0
+                && !loadProcess.running && !saveProcess.running
+            onActivated: index => {
+                if (root.selectedDestination
+                        && root.selectedDestination.kind === "note"
+                        && saveTimer.running) {
+                    saveTimer.stop()
+                    root.saveNote()
+                }
+                root.destinationIndex = index
+                root.loadSelected()
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            ScrollView {
+                id: noteScroll
+
+                anchors.fill: parent
+                visible: root.selectedDestination
+                    && root.selectedDestination.kind === "note"
+                enabled: !root.loadingDestination && !saveProcess.running
+                background: Rectangle {
+                    color: Theme.backgroundSecondary
+                    radius: Theme.radiusMedium
+                }
+
+                TextArea {
+                    id: noteEditor
+
+                    width: noteScroll.availableWidth
+                    height: Math.max(noteScroll.availableHeight,
+                        contentHeight + topPadding + bottomPadding)
+                    text: root.noteText
+                    placeholderText: "Write your Markdown note..."
+                    placeholderTextColor: Theme.textSecondary
+                    color: Theme.textPrimary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontNormal
+                    wrapMode: TextEdit.Wrap
+                    selectByMouse: true
+                    padding: Theme.spacingMedium
+                    background: null
+                    onTextChanged: {
+                        if (!root.loadingDestination && activeFocus
+                                && root.selectedDestination
+                                && root.selectedDestination.kind === "note") {
+                            if (root.noteText !== text)
+                                root.noteText = text
+                            root.statusText = "Unsaved changes"
+                            saveTimer.restart()
+                        }
+                    }
+                }
+            }
+
+            Connections {
+                target: root
+
+                function onNoteTextChanged() {
+                    if (noteEditor.text !== root.noteText)
+                        noteEditor.text = root.noteText
+                }
+            }
+
+            Flickable {
+                id: boardFlick
+
+                anchors.fill: parent
+                visible: root.selectedDestination
+                    && root.selectedDestination.kind === "kanban"
+                clip: true
+                contentWidth: root.columns.length * 220
+                    + Math.max(0, root.columns.length - 1) * Theme.spacingMedium
+                contentHeight: height
+                boundsBehavior: Flickable.StopAtBounds
+
+                ScrollBar.horizontal: ScrollBar {
+                    policy: ScrollBar.AsNeeded
+                }
+
+                Row {
+                    id: boardColumns
+
+                    width: boardFlick.contentWidth
+                    height: boardFlick.height
+                    spacing: Theme.spacingMedium
+
+                    Repeater {
+                        model: root.columns
+
+                        delegate: Rectangle {
+                            id: column
+
+                            required property int index
+                            required property var modelData
+
+                            width: 220
+                            height: boardColumns.height
+                            radius: Theme.radiusMedium
+                            color: Theme.backgroundSecondary
+
+                            DropArea {
+                                anchors.fill: parent
+                                keys: ["kanban-card"]
+                                onDropped: drop => {
+                                    const source = drop.source
+                                    if (source)
+                                        root.moveCard(source.columnIndex,
+                                                      source.cardIndex, column.index)
+                                }
+                            }
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: Theme.spacingMedium
+                                spacing: Theme.spacingMedium
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: column.modelData.name
+                                    color: Theme.textPrimary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontLarge
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    height: 1
+                                    color: Theme.background
+                                }
+
+                                ListView {
+                                    id: cardList
+
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    clip: true
+                                    spacing: Theme.spacingSmall
+                                    model: column.modelData.cards
+
+                                    delegate: Rectangle {
+                                        id: card
+
+                                        required property int index
+                                        required property var modelData
+
+                                        property int columnIndex: column.index
+                                        property int cardIndex: index
+
+                                        width: cardList.width
+                                        height: cardText.implicitHeight + 20
+                                        radius: Theme.radiusSmall
+                                        color: Theme.background
+                                        Drag.keys: ["kanban-card"]
+                                        Drag.source: card
+                                        Drag.active: dragHandler.active
+
+                                        DropArea {
+                                            anchors.fill: parent
+                                            keys: ["kanban-card"]
+                                            onDropped: drop => {
+                                                const source = drop.source
+                                                if (source)
+                                                    root.moveCard(source.columnIndex,
+                                                                  source.cardIndex,
+                                                                  card.columnIndex)
+                                            }
+                                        }
+
+                                        Text {
+                                            id: cardText
+
+                                            anchors {
+                                                left: parent.left
+                                                right: parent.right
+                                                verticalCenter: parent.verticalCenter
+                                                leftMargin: 10
+                                                rightMargin: 10
+                                            }
+                                            text: card.modelData.title
+                                            color: card.modelData.checked
+                                                ? Theme.textSecondary : Theme.textPrimary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.fontNormal
+                                            wrapMode: Text.Wrap
+                                        }
+
+                                        DragHandler {
+                                            id: dragHandler
+                                            target: null
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: root.statusText.length > 0
+            text: root.statusText
+            color: root.statusText.startsWith("Could")
+                || root.statusText.startsWith("Failed")
+                || root.statusText.startsWith("Save failed")
+                ? "#ff7777" : Theme.textSecondary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSmall
+            elide: Text.ElideRight
+        }
+    }
 }
