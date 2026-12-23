@@ -22,6 +22,8 @@ Item {
     property bool loadingDestination: false
     property string writeKind: ""
     property string writePath: ""
+    property int editingColumn: -1
+    property int editingCard: -1
 
     readonly property var selectedDestination: destinationIndex >= 0
         && destinationIndex < destinations.length
@@ -103,6 +105,55 @@ Item {
         "        block.insert(0, '\\n')\n" +
         "    lines[target_end:target_end] = block\n" +
         "    Path(path).write_text(''.join(lines), encoding='utf-8')\n" +
+        "elif mode == 'edit-card':\n" +
+        "    path, column_name, card_index, expected_title, new_title = sys.argv[2:7]\n" +
+        "    card_index = int(card_index)\n" +
+        "    lines = Path(path).read_text(encoding='utf-8').splitlines(keepends=True)\n" +
+        "    starts = [(i, m.group(1)) for i, line in enumerate(lines) if (m := heading_re.match(line.rstrip('\\r\\n')))]\n" +
+        "    for number, (start, name) in enumerate(starts):\n" +
+        "        if name != column_name:\n" +
+        "            continue\n" +
+        "        end = starts[number + 1][0] if number + 1 < len(starts) else len(lines)\n" +
+        "        for i in range(start + 1, end):\n" +
+        "            if re.match(r'^%%\\s*kanban:settings', lines[i]):\n" +
+        "                end = i\n" +
+        "                break\n" +
+        "        cards = [i for i in range(start + 1, end) if card_re.match(lines[i].rstrip('\\r\\n'))]\n" +
+        "        if card_index < 0 or card_index >= len(cards):\n" +
+        "            raise ValueError('The selected card no longer exists')\n" +
+        "        line_index = cards[card_index]\n" +
+        "        line = lines[line_index]\n" +
+        "        match = card_re.match(line.rstrip('\\r\\n'))\n" +
+        "        if not match or match.group(2) != expected_title:\n" +
+        "            raise ValueError('The selected card changed; reload the board before editing it')\n" +
+        "        lines[line_index] = line[:match.start(2)] + new_title + line[match.end(2):]\n" +
+        "        break\n" +
+        "    else:\n" +
+        "        raise ValueError('Could not find Kanban column: ' + column_name)\n" +
+        "    Path(path).write_text(''.join(lines), encoding='utf-8')\n" +
+        "elif mode == 'add-card':\n" +
+        "    path, column_name, title = sys.argv[2:5]\n" +
+        "    lines = Path(path).read_text(encoding='utf-8').splitlines(keepends=True)\n" +
+        "    starts = [(i, m.group(1)) for i, line in enumerate(lines) if (m := heading_re.match(line.rstrip('\\r\\n')))]\n" +
+        "    for number, (start, name) in enumerate(starts):\n" +
+        "        if name != column_name:\n" +
+        "            continue\n" +
+        "        end = starts[number + 1][0] if number + 1 < len(starts) else len(lines)\n" +
+        "        for i in range(start + 1, end):\n" +
+        "            if re.match(r'^%%\\s*kanban:settings', lines[i]):\n" +
+        "                end = i\n" +
+        "                break\n" +
+        "        while end > start + 1 and not lines[end - 1].strip():\n" +
+        "            end -= 1\n" +
+        "        newline = '\\r\\n' if any(line.endswith('\\r\\n') for line in lines) else '\\n'\n" +
+        "        if end > start + 1 and lines[end - 1].strip():\n" +
+        "            lines.insert(end, newline)\n" +
+        "            end += 1\n" +
+        "        lines.insert(end, '- [ ] ### ' + title + newline)\n" +
+        "        break\n" +
+        "    else:\n" +
+        "        raise ValueError('Could not find Kanban column: ' + column_name)\n" +
+        "    Path(path).write_text(''.join(lines), encoding='utf-8')\n" +
         "else:\n" +
         "    raise ValueError('Unknown command: ' + mode)\n"
 
@@ -173,6 +224,62 @@ Item {
             columns[sourceColumn].cards[sourceCard].title
         ]
         saveProcess.running = true
+    }
+
+    function editCard(columnIndex, cardIndex) {
+        if (saveProcess.running || columnIndex < 0 || columnIndex >= columns.length
+                || cardIndex < 0 || cardIndex >= columns[columnIndex].cards.length)
+            return
+
+        editingColumn = columnIndex
+        editingCard = cardIndex
+        cardTitleEditor.text = columns[columnIndex].cards[cardIndex].title
+        cardEditor.title = "Edit card"
+        cardEditor.open()
+    }
+
+    function openNewCard(columnIndex) {
+        if (saveProcess.running || columnIndex < 0 || columnIndex >= columns.length)
+            return
+
+        editingColumn = columnIndex
+        editingCard = -1
+        cardTitleEditor.text = ""
+        cardEditor.title = "Add card to " + columns[columnIndex].name
+        cardEditor.open()
+    }
+
+    function saveEditedCard() {
+        const destination = selectedDestination
+        if (!destination || destination.kind !== "kanban" || saveProcess.running
+                || editingColumn < 0 || editingColumn >= columns.length
+                || (editingCard >= 0
+                    && editingCard >= columns[editingColumn].cards.length))
+            return false
+
+        const title = cardTitleEditor.text.trim()
+        if (!title.length) {
+            statusText = "Card title cannot be empty."
+            return false
+        }
+
+        writeKind = "kanban"
+        writePath = destination.path
+        if (editingCard < 0) {
+            saveProcess.command = [
+                "python3", "-c", backendScript,
+                "add-card", destination.path, columns[editingColumn].name, title
+            ]
+        } else {
+            saveProcess.command = [
+                "python3", "-c", backendScript,
+                "edit-card", destination.path, columns[editingColumn].name,
+                String(editingCard), columns[editingColumn].cards[editingCard].title,
+                title
+            ]
+        }
+        saveProcess.running = true
+        return true
     }
 
     Component.onCompleted: {
@@ -274,6 +381,63 @@ Item {
         interval: 500
         repeat: false
         onTriggered: root.saveNote()
+    }
+
+    Dialog {
+        id: cardEditor
+
+        modal: true
+        width: 360
+        standardButtons: Dialog.NoButton
+
+        contentItem: TextField {
+            id: cardTitleEditor
+
+            placeholderText: "Card title"
+            color: Theme.textPrimary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontNormal
+            selectByMouse: true
+            background: Rectangle {
+                color: Theme.backgroundSecondary
+                radius: Theme.radiusSmall
+            }
+            Keys.onReturnPressed: {
+                if (root.saveEditedCard())
+                    cardEditor.close()
+            }
+            Keys.onEnterPressed: {
+                if (root.saveEditedCard())
+                    cardEditor.close()
+            }
+        }
+
+        footer: RowLayout {
+            spacing: Theme.spacingMedium
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            Button {
+                text: "Cancel"
+                onClicked: cardEditor.close()
+            }
+
+            Button {
+                text: "Save"
+                enabled: !saveProcess.running
+                onClicked: {
+                    if (root.saveEditedCard())
+                        cardEditor.close()
+                }
+            }
+        }
+
+        onOpened: {
+            cardTitleEditor.forceActiveFocus()
+            cardTitleEditor.selectAll()
+        }
     }
 
     ColumnLayout {
@@ -488,7 +652,19 @@ Item {
                                             id: dragHandler
                                             target: null
                                         }
+
+                                        TapHandler {
+                                            onTapped: root.editCard(card.columnIndex,
+                                                                    card.cardIndex)
+                                        }
                                     }
+                                }
+
+                                Button {
+                                    Layout.fillWidth: true
+                                    text: "+ Add card"
+                                    enabled: !saveProcess.running
+                                    onClicked: root.openNewCard(column.index)
                                 }
                             }
                         }
