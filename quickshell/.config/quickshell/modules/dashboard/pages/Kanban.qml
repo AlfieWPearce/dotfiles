@@ -29,6 +29,7 @@ Item {
     property string pendingDestinationPath: ""
     property string createError: ""
     property int deletingColumnIndex: -1
+    property int renamingColumnIndex: -1
 
     readonly property var selectedDestination: destinationIndex >= 0
         && destinationIndex < destinations.length
@@ -110,6 +111,22 @@ Item {
         "        text += '\\n\\n' + after\n" +
         "    path.write_text(text, encoding='utf-8')\n" +
         "    print(path)\n" +
+        "elif mode == 'rename-column':\n" +
+        "    path, old_name, new_name = Path(sys.argv[2]), sys.argv[3], sys.argv[4].strip()\n" +
+        "    if not new_name or '\\n' in new_name or '\\r' in new_name:\n" +
+        "        raise ValueError('Enter a valid column name')\n" +
+        "    text = path.read_text(encoding='utf-8')\n" +
+        "    headings = list(heading_re.finditer(text))\n" +
+        "    if any(m.group(1).strip().casefold() == new_name.casefold() and m.group(1).strip() != old_name for m in headings):\n" +
+        "        raise ValueError('A column with that name already exists')\n" +
+        "    for heading in headings:\n" +
+        "        if heading.group(1).strip() == old_name:\n" +
+        "            text = text[:heading.start(1)] + new_name + text[heading.end(1):]\n" +
+        "            path.write_text(text, encoding='utf-8')\n" +
+        "            print(path)\n" +
+        "            break\n" +
+        "    else:\n" +
+        "        raise ValueError('Could not find Kanban column: ' + old_name)\n" +
         "elif mode == 'delete-column':\n" +
         "    path, name = Path(sys.argv[2]), sys.argv[3]\n" +
         "    text = path.read_text(encoding='utf-8')\n" +
@@ -346,8 +363,12 @@ Item {
         createKind = kind === "file" ? "note" : kind
         createError = ""
         pendingDestinationPath = ""
-        createNameField.text = ""
-        createDialog.title = kind === "column" ? "New column group"
+        createNameField.text = kind === "rename-column"
+            && renamingColumnIndex >= 0
+            && renamingColumnIndex < columns.length
+                ? columns[renamingColumnIndex].name : ""
+        createDialog.title = kind === "rename-column" ? "Rename column group"
+            : kind === "column" ? "New column group"
             : kind === "board" ? "New Kanban file" : "New file"
         createDialog.open()
     }
@@ -355,7 +376,8 @@ Item {
     function createDestination() {
         const name = createNameField.text.trim()
         if (!name.length) {
-            createError = "Enter a name for the new file."
+            createError = createKind === "column" || createKind === "rename-column"
+                ? "Enter a column name." : "Enter a name for the new file."
             return false
         }
 
@@ -368,6 +390,17 @@ Item {
                 "python3", "-c", backendScript,
                 "add-column", selectedDestination.path, name
             ]
+        } else if (createKind === "rename-column") {
+            if (renamingColumnIndex < 0
+                    || renamingColumnIndex >= columns.length) {
+                createError = "The selected column is no longer available."
+                return false
+            }
+            createProcess.command = [
+                "python3", "-c", backendScript,
+                "rename-column", selectedDestination.path,
+                columns[renamingColumnIndex].name, name
+            ]
         } else {
             createProcess.command = [
                 "python3", "-c", backendScript,
@@ -376,6 +409,16 @@ Item {
         }
         createProcess.running = true
         return true
+    }
+
+    function requestRenameColumn(columnIndex) {
+        if (saveProcess.running || !selectedDestination
+                || selectedDestination.kind !== "kanban"
+                || columnIndex < 0 || columnIndex >= columns.length)
+            return
+
+        renamingColumnIndex = columnIndex
+        openCreateDialog("rename-column")
     }
 
     function activateSecondaryAction() {
@@ -755,7 +798,9 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    text: root.createKind === "column"
+                    text: root.createKind === "rename-column"
+                        ? "Update this column heading in the selected Kanban file."
+                        : root.createKind === "column"
                         ? "Add a new column group to the selected Kanban file."
                         : root.createKind === "board"
                             ? "A new board will be added to ~/vault/Kanban."
@@ -770,6 +815,7 @@ Item {
             ComboBox {
                 Layout.fillWidth: true
                 visible: root.createKind !== "column"
+                    && root.createKind !== "rename-column"
                 model: ["Markdown file", "Kanban file"]
                 currentIndex: root.createKind === "board" ? 1 : 0
                 onActivated: index => {
@@ -785,7 +831,8 @@ Item {
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: 46
-                placeholderText: root.createKind === "column"
+                placeholderText: root.createKind === "rename-column"
+                    || root.createKind === "column"
                     ? "Column name"
                     : root.createKind === "board" ? "Kanban file name" : "Markdown file name"
                 color: Theme.textPrimary
@@ -1163,6 +1210,12 @@ Item {
                                         font.pixelSize: Theme.fontLarge
                                         font.bold: true
                                         elide: Text.ElideRight
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.requestRenameColumn(column.index)
+                                        }
                                     }
 
                                     Button {
