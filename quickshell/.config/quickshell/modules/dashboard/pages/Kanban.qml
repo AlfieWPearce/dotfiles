@@ -387,49 +387,149 @@ Item {
         id: cardEditor
 
         modal: true
-        width: 360
+        width: 420
+        padding: 20
         standardButtons: Dialog.NoButton
 
-        contentItem: TextField {
-            id: cardTitleEditor
-
-            placeholderText: "Card title"
-            color: Theme.textPrimary
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontNormal
-            selectByMouse: true
-            background: Rectangle {
-                color: Theme.backgroundSecondary
-                radius: Theme.radiusSmall
-            }
-            Keys.onReturnPressed: {
-                if (root.saveEditedCard())
-                    cardEditor.close()
-            }
-            Keys.onEnterPressed: {
-                if (root.saveEditedCard())
-                    cardEditor.close()
-            }
+        background: Rectangle {
+            color: Theme.background
+            radius: Theme.radiusLarge
+            border.width: 1
+            border.color: "#5b5b5b"
         }
 
-        footer: RowLayout {
-            spacing: Theme.spacingMedium
+        contentItem: ColumnLayout {
+            spacing: 16
 
-            Item {
+            ColumnLayout {
                 Layout.fillWidth: true
+                spacing: 4
+
+                Text {
+                    Layout.fillWidth: true
+                    text: cardEditor.title
+                    color: Theme.textPrimary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 20
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: root.editingCard < 0
+                        ? "Create a task in this column."
+                        : "Update the task title."
+                    color: Theme.textSecondary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                }
             }
 
-            Button {
-                text: "Cancel"
-                onClicked: cardEditor.close()
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Text {
+                    text: "CARD TITLE"
+                    color: Theme.textSecondary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    font.bold: true
+                }
+
+                TextField {
+                    id: cardTitleEditor
+
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 46
+                    placeholderText: "What needs to be done?"
+                    color: Theme.textPrimary
+                    placeholderTextColor: "#858585"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontNormal
+                    selectByMouse: true
+                    leftPadding: 12
+                    rightPadding: 12
+                    background: Rectangle {
+                        color: "#292929"
+                        radius: Theme.radiusMedium
+                        border.width: cardTitleEditor.activeFocus ? 1 : 0
+                        border.color: "#8b8b8b"
+                    }
+                    Keys.onReturnPressed: {
+                        if (root.saveEditedCard())
+                            cardEditor.close()
+                    }
+                    Keys.onEnterPressed: {
+                        if (root.saveEditedCard())
+                            cardEditor.close()
+                    }
+                }
             }
 
-            Button {
-                text: "Save"
-                enabled: !saveProcess.running
-                onClicked: {
-                    if (root.saveEditedCard())
-                        cardEditor.close()
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.spacingMedium
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Button {
+                    id: cancelButton
+
+                    text: "Cancel"
+                    implicitWidth: 96
+                    implicitHeight: 40
+                    onClicked: cardEditor.close()
+
+                    contentItem: Text {
+                        text: cancelButton.text
+                        color: Theme.textPrimary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontNormal
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    background: Rectangle {
+                        radius: Theme.radiusMedium
+                        color: cancelButton.down ? "#4c4c4c"
+                            : cancelButton.hovered ? "#505050" : Theme.backgroundSecondary
+                        border.width: 1
+                        border.color: "#606060"
+                    }
+                }
+
+                Button {
+                    id: saveButton
+
+                    text: "Save"
+                    enabled: !saveProcess.running
+                    implicitWidth: 96
+                    implicitHeight: 40
+                    onClicked: {
+                        if (root.saveEditedCard())
+                            cardEditor.close()
+                    }
+
+                    contentItem: Text {
+                        text: saveButton.text
+                        color: "#ffffff"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontNormal
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    background: Rectangle {
+                        radius: Theme.radiusMedium
+                        color: !saveButton.enabled ? "#555555"
+                            : saveButton.down ? "#666666"
+                            : saveButton.hovered ? "#777777" : "#626262"
+                    }
                 }
             }
         }
