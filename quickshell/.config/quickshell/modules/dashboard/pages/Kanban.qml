@@ -24,6 +24,7 @@ Item {
     property string writePath: ""
     property int editingColumn: -1
     property int editingCard: -1
+    property bool noteEditing: false
 
     readonly property var selectedDestination: destinationIndex >= 0
         && destinationIndex < destinations.length
@@ -163,6 +164,7 @@ Item {
         pendingNoteSave = false
         saveTimer.stop()
         loadingDestination = Boolean(destination)
+        noteEditing = false
 
         if (!destination) {
             columns = []
@@ -569,42 +571,107 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            ScrollView {
-                id: noteScroll
-
+            ColumnLayout {
                 anchors.fill: parent
                 visible: root.selectedDestination
                     && root.selectedDestination.kind === "note"
                 enabled: !root.loadingDestination && !saveProcess.running
-                background: Rectangle {
-                    color: Theme.backgroundSecondary
-                    radius: Theme.radiusMedium
+
+                RowLayout {
+                    Layout.fillWidth: true
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.statusText
+                        visible: root.statusText.length > 0
+                        color: root.statusText.startsWith("Save failed")
+                            || root.statusText.startsWith("Failed")
+                            || root.statusText.startsWith("Could")
+                            ? "#ff7777" : Theme.textSecondary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSmall
+                        elide: Text.ElideRight
+                    }
+
+                    Button {
+                        text: root.noteEditing ? "Preview" : "Edit"
+                        enabled: !root.loadingDestination && !saveProcess.running
+                        onClicked: {
+                            if (root.noteEditing) {
+                                if (saveTimer.running) {
+                                    saveTimer.stop()
+                                    root.saveNote()
+                                }
+                                root.noteEditing = false
+                            } else {
+                                root.noteEditing = true
+                                noteEditor.forceActiveFocus()
+                            }
+                        }
+                    }
                 }
 
-                TextArea {
-                    id: noteEditor
+                ScrollView {
+                    id: notePreview
 
-                    width: noteScroll.availableWidth
-                    height: Math.max(noteScroll.availableHeight,
-                        contentHeight + topPadding + bottomPadding)
-                    text: root.noteText
-                    placeholderText: "Write your Markdown note..."
-                    placeholderTextColor: Theme.textSecondary
-                    color: Theme.textPrimary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontNormal
-                    wrapMode: TextEdit.Wrap
-                    selectByMouse: true
-                    padding: Theme.spacingMedium
-                    background: null
-                    onTextChanged: {
-                        if (!root.loadingDestination && activeFocus
-                                && root.selectedDestination
-                                && root.selectedDestination.kind === "note") {
-                            if (root.noteText !== text)
-                                root.noteText = text
-                            root.statusText = "Unsaved changes"
-                            saveTimer.restart()
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    visible: !root.noteEditing
+                    clip: true
+                    background: Rectangle {
+                        color: Theme.backgroundSecondary
+                        radius: Theme.radiusMedium
+                    }
+
+                    Text {
+                        width: notePreview.availableWidth
+                        text: root.noteText
+                        textFormat: Text.MarkdownText
+                        color: Theme.textPrimary
+                        linkColor: "#b8c8ff"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontNormal
+                        wrapMode: Text.Wrap
+                    }
+                }
+
+                ScrollView {
+                    id: noteEditorScroll
+
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    visible: root.noteEditing
+                    clip: true
+                    background: Rectangle {
+                        color: Theme.backgroundSecondary
+                        radius: Theme.radiusMedium
+                    }
+
+                    TextArea {
+                        id: noteEditor
+
+                        width: noteEditorScroll.availableWidth
+                        height: Math.max(noteEditorScroll.availableHeight,
+                            contentHeight + topPadding + bottomPadding)
+                        text: root.noteText
+                        placeholderText: "Write your Markdown note..."
+                        placeholderTextColor: Theme.textSecondary
+                        color: Theme.textPrimary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontNormal
+                        wrapMode: TextEdit.Wrap
+                        selectByMouse: true
+                        padding: Theme.spacingMedium
+                        background: null
+                        onTextChanged: {
+                            if (!root.loadingDestination
+                                    && root.selectedDestination
+                                    && root.selectedDestination.kind === "note") {
+                                if (root.noteText !== text)
+                                    root.noteText = text
+                                root.statusText = "Unsaved changes"
+                                saveTimer.restart()
+                            }
                         }
                     }
                 }
@@ -741,10 +808,12 @@ Item {
                                                 rightMargin: 10
                                             }
                                             text: card.modelData.title
+                                            textFormat: Text.MarkdownText
                                             color: card.modelData.checked
                                                 ? Theme.textSecondary : Theme.textPrimary
                                             font.family: Theme.fontFamily
                                             font.pixelSize: Theme.fontNormal
+                                            linkColor: "#b8c8ff"
                                             wrapMode: Text.Wrap
                                         }
 
@@ -776,6 +845,8 @@ Item {
         Text {
             Layout.fillWidth: true
             visible: root.statusText.length > 0
+                && !(root.selectedDestination
+                    && root.selectedDestination.kind === "note")
             text: root.statusText
             color: root.statusText.startsWith("Could")
                 || root.statusText.startsWith("Failed")
