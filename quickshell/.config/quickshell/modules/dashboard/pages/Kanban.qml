@@ -25,6 +25,9 @@ Item {
     property int editingColumn: -1
     property int editingCard: -1
     property bool noteEditing: false
+    property string createKind: "note"
+    property string pendingDestinationPath: ""
+    property string createError: ""
 
     readonly property var selectedDestination: destinationIndex >= 0
         && destinationIndex < destinations.length
@@ -69,6 +72,23 @@ Item {
         "    print(json.dumps({'text': text} if kind == 'note' else {'columns': columns_from(text)}))\n" +
         "elif mode == 'save-note':\n" +
         "    Path(sys.argv[2]).write_text(sys.argv[3], encoding='utf-8')\n" +
+        "elif mode in ('create-note', 'create-board'):\n" +
+        "    name = re.sub(r'[\\\\/:*?\"<>|]+', '-', sys.argv[2]).strip(' .')\n" +
+        "    if name.lower().endswith('.md'):\n" +
+        "        name = name[:-3].strip(' .')\n" +
+        "    if not name or name in ('.', '..'):\n" +
+        "        raise ValueError('Enter a valid file name')\n" +
+        "    directory = vault / 'Kanban' if mode == 'create-board' else vault\n" +
+        "    directory.mkdir(parents=True, exist_ok=True)\n" +
+        "    path = directory / (name + '.md')\n" +
+        "    if path.exists():\n" +
+        "        raise FileExistsError('A Markdown file with that name already exists')\n" +
+        "    if mode == 'create-board':\n" +
+        "        content = '---\\nkanban-plugin: board\\n---\\n\\n## Backlog\\n\\n## In Progress\\n\\n## Done\\n'\n" +
+        "        path.write_text(content, encoding='utf-8')\n" +
+        "    else:\n" +
+        "        path.write_text('', encoding='utf-8')\n" +
+        "    print(path)\n" +
         "elif mode == 'move-card':\n" +
         "    path, source_name, source_card, target_name, expected_title = sys.argv[2:7]\n" +
         "    source_card = int(source_card)\n" +
@@ -284,6 +304,51 @@ Item {
         return true
     }
 
+    function openCreateDialog(kind) {
+        createKind = kind
+        createError = ""
+        pendingDestinationPath = ""
+        createNameField.text = ""
+        createDialog.title = kind === "board" ? "New Kanban board" : "New Markdown file"
+        createDialog.open()
+    }
+
+    function createDestination() {
+        const name = createNameField.text.trim()
+        if (!name.length) {
+            createError = "Enter a name for the new file."
+            return false
+        }
+
+        if (createProcess.running)
+            return false
+
+        createError = ""
+        createProcess.command = [
+            "python3", "-c", backendScript,
+            createKind === "board" ? "create-board" : "create-note",
+            name
+        ]
+        createProcess.running = true
+        return true
+    }
+
+    function activateSecondaryAction() {
+        if (selectedDestination && selectedDestination.kind === "kanban") {
+            openCreateDialog("board")
+        } else if (selectedDestination && selectedDestination.kind === "note") {
+            noteEditing = !noteEditing
+            if (noteEditing)
+                noteEditor.forceActiveFocus()
+            else if (saveTimer.running) {
+                saveTimer.stop()
+                saveNote()
+            }
+        } else {
+            openCreateDialog("board")
+        }
+    }
+
     Component.onCompleted: {
         discoveryProcess.running = true
     }
@@ -297,7 +362,14 @@ Item {
             onStreamFinished: {
                 try {
                     root.destinations = JSON.parse(text)
-                    root.destinationIndex = root.destinations.length > 0 ? 0 : -1
+                    let selectedIndex = -1
+                    if (root.pendingDestinationPath.length > 0) {
+                        selectedIndex = root.destinations.findIndex(
+                            destination => destination.path === root.pendingDestinationPath)
+                        root.pendingDestinationPath = ""
+                    }
+                    root.destinationIndex = selectedIndex >= 0
+                        ? selectedIndex : root.destinations.length > 0 ? 0 : -1
                     root.loadSelected()
                     if (root.destinations.length === 0)
                         root.statusText = "No Markdown files found in ~/vault."
@@ -344,6 +416,43 @@ Item {
                 root.statusText = "Could not open the selected Markdown file (exit code: "
                     + exitCode + ")."
                 console.error("Kanban destination load failed:", exitCode, exitStatus)
+            }
+        }
+    }
+
+    Process {
+        id: createProcess
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const path = text.trim()
+                if (!path.length) {
+                    root.createError = "File was created, but its path was not returned."
+                    console.error("New Markdown file creation returned an empty path.")
+                    return
+                }
+
+                root.pendingDestinationPath = path
+                root.noteEditing = false
+            }
+        }
+
+        stderr: StdioCollector {
+            onStreamFinished: {
+                if (text.trim().length > 0)
+                    root.createError = text.trim()
+            }
+        }
+
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0 && root.pendingDestinationPath.length > 0) {
+                createDialog.close()
+                discoveryProcess.running = true
+            } else if (exitCode !== 0) {
+                root.createError = root.createError.length > 0
+                    ? root.createError
+                    : "Could not create file (exit code: " + exitCode + ")."
+                console.error("Markdown file creation failed:", exitCode, exitStatus)
             }
         }
     }
@@ -542,6 +651,116 @@ Item {
         }
     }
 
+    Dialog {
+        id: createDialog
+
+        modal: true
+        width: 420
+        padding: 20
+        standardButtons: Dialog.NoButton
+
+        background: Rectangle {
+            color: Theme.background
+            radius: Theme.radiusLarge
+            border.width: 1
+            border.color: "#5b5b5b"
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 16
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+
+                Text {
+                    Layout.fillWidth: true
+                    text: createDialog.title
+                    color: Theme.textPrimary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 20
+                    font.bold: true
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: root.createKind === "board"
+                        ? "A new board will be added to ~/vault/Kanban."
+                        : "A new Markdown file will be added to ~/vault."
+                    color: Theme.textSecondary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSmall
+                    wrapMode: Text.Wrap
+                }
+            }
+
+            TextField {
+                id: createNameField
+
+                Layout.fillWidth: true
+                Layout.preferredHeight: 46
+                placeholderText: root.createKind === "board"
+                    ? "Board name" : "File name"
+                color: Theme.textPrimary
+                placeholderTextColor: "#858585"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontNormal
+                selectByMouse: true
+                leftPadding: 12
+                rightPadding: 12
+                background: Rectangle {
+                    color: "#292929"
+                    radius: Theme.radiusMedium
+                    border.width: createNameField.activeFocus ? 1 : 0
+                    border.color: "#8b8b8b"
+                }
+                Keys.onReturnPressed: {
+                    if (root.createDestination())
+                        createDialog.close()
+                }
+                Keys.onEnterPressed: {
+                    if (root.createDestination())
+                        createDialog.close()
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: root.createError.length > 0
+                text: root.createError
+                color: "#ff7777"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+                wrapMode: Text.Wrap
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.spacingMedium
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Button {
+                    text: "Cancel"
+                    onClicked: createDialog.close()
+                }
+
+                Button {
+                    text: createProcess.running ? "Creating..." : "Create"
+                    enabled: !createProcess.running
+                    onClicked: {
+                        if (root.createDestination())
+                            createDialog.close()
+                    }
+                }
+            }
+        }
+
+        onOpened: createNameField.forceActiveFocus()
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: Theme.spacingMedium
@@ -554,7 +773,7 @@ Item {
             textRole: "label"
             currentIndex: root.destinationIndex
             enabled: root.destinations.length > 0
-                && !loadProcess.running && !saveProcess.running
+                && !loadProcess.running && !saveProcess.running && !createProcess.running
             onActivated: index => {
                 if (root.selectedDestination
                         && root.selectedDestination.kind === "note"
@@ -564,6 +783,33 @@ Item {
                 }
                 root.destinationIndex = index
                 root.loadSelected()
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.spacingMedium
+
+            Button {
+                Layout.fillWidth: true
+                text: "New file"
+                enabled: !createProcess.running && !loadProcess.running
+                    && !saveProcess.running
+                onClicked: root.openCreateDialog("note")
+            }
+
+            Button {
+                Layout.fillWidth: true
+                text: root.selectedDestination
+                    && root.selectedDestination.kind === "note"
+                    ? (root.noteEditing ? "Preview" : "Edit")
+                    : "New board"
+                enabled: !createProcess.running && !loadProcess.running
+                    && !saveProcess.running
+                    && (!root.selectedDestination
+                        || root.selectedDestination.kind === "kanban"
+                        || root.selectedDestination.kind === "note")
+                onClicked: root.activateSecondaryAction()
             }
         }
 
@@ -592,23 +838,6 @@ Item {
                         font.pixelSize: Theme.fontSmall
                         elide: Text.ElideRight
                     }
-
-                    Button {
-                        text: root.noteEditing ? "Preview" : "Edit"
-                        enabled: !root.loadingDestination && !saveProcess.running
-                        onClicked: {
-                            if (root.noteEditing) {
-                                if (saveTimer.running) {
-                                    saveTimer.stop()
-                                    root.saveNote()
-                                }
-                                root.noteEditing = false
-                            } else {
-                                root.noteEditing = true
-                                noteEditor.forceActiveFocus()
-                            }
-                        }
-                    }
                 }
 
                 ScrollView {
@@ -624,14 +853,19 @@ Item {
                     }
 
                     Text {
+                        id: notePreviewText
+
                         width: notePreview.availableWidth
                         text: root.noteText
                         textFormat: Text.MarkdownText
                         color: Theme.textPrimary
                         linkColor: "#b8c8ff"
+                        cursorShape: hoveredLink.length > 0
+                            ? Qt.PointingHandCursor : Qt.IBeamCursor
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontNormal
                         wrapMode: Text.Wrap
+                        onLinkActivated: link => Qt.openUrlExternally(link)
                     }
                 }
 
@@ -815,6 +1049,7 @@ Item {
                                             font.pixelSize: Theme.fontNormal
                                             linkColor: "#b8c8ff"
                                             wrapMode: Text.Wrap
+                                            onLinkActivated: link => Qt.openUrlExternally(link)
                                         }
 
                                         DragHandler {
@@ -823,8 +1058,14 @@ Item {
                                         }
 
                                         TapHandler {
-                                            onTapped: root.editCard(card.columnIndex,
-                                                                    card.cardIndex)
+                                            onTapped: eventPoint => {
+                                                const point = cardText.mapFromItem(
+                                                    card, eventPoint.position.x,
+                                                    eventPoint.position.y)
+                                                if (!cardText.linkAt(point.x, point.y))
+                                                    root.editCard(card.columnIndex,
+                                                                  card.cardIndex)
+                                            }
                                         }
                                     }
                                 }
