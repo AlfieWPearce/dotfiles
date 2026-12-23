@@ -1234,46 +1234,46 @@ Item {
                                             font.pixelSize: Theme.fontNormal
                                             linkColor: "#b8c8ff"
                                             wrapMode: Text.Wrap
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                acceptedButtons: Qt.LeftButton
-                                                hoverEnabled: true
-                                                cursorShape: hoveredLink.length > 0
-                                                    ? Qt.PointingHandCursor
-                                                    : Qt.IBeamCursor
-                                                property string hoveredLink: ""
+                                        }
 
-                                                onPositionChanged: mouse => {
-                                                    hoveredLink = cardText.linkAt(
-                                                        mouse.x, mouse.y)
-                                                }
-                                                onExited: hoveredLink = ""
-                                                onClicked: mouse => {
-                                                    if (mouse.modifiers
-                                                            & Qt.ControlModifier) {
-                                                        const link = cardText.linkAt(
-                                                            mouse.x, mouse.y)
-                                                        if (link.length > 0)
-                                                            Qt.openUrlExternally(link)
-                                                    }
-                                                }
+                                        MouseArea {
+                                            id: cardClickArea
+
+                                            anchors.fill: parent
+                                            acceptedButtons: Qt.LeftButton
+                                            hoverEnabled: true
+                                            cursorShape: hoveredLink.length > 0
+                                                ? Qt.PointingHandCursor
+                                                : Qt.ArrowCursor
+                                            property string hoveredLink: ""
+
+                                            onPositionChanged: mouse => {
+                                                const point = cardText.mapFromItem(
+                                                    card, mouse.x, mouse.y)
+                                                hoveredLink = cardText.linkAt(
+                                                    point.x, point.y)
+                                            }
+                                            onExited: hoveredLink = ""
+                                            onClicked: mouse => {
+                                                const point = cardText.mapFromItem(
+                                                    card, mouse.x, mouse.y)
+                                                const link = cardText.linkAt(
+                                                    point.x, point.y)
+                                                if (link.length > 0
+                                                        && (mouse.modifiers
+                                                            & Qt.ControlModifier))
+                                                    Qt.openUrlExternally(link)
+                                                else
+                                                    root.editCard(card.columnIndex,
+                                                                  card.cardIndex)
                                             }
                                         }
 
                                         DragHandler {
                                             id: dragHandler
                                             target: null
-                                        }
-
-                                        TapHandler {
-                                            onTapped: eventPoint => {
-                                                const point = cardText.mapFromItem(
-                                                    card, eventPoint.position.x,
-                                                    eventPoint.position.y)
-                                                if (!cardText.linkAt(point.x, point.y))
-                                                    root.editCard(card.columnIndex,
-                                                                  card.cardIndex)
-                                            }
+                                            grabPermissions: PointerHandler.CanTakeOverFromItems
+                                                | PointerHandler.CanTakeOverFromHandlersOfSameType
                                         }
                                     }
                                 }
