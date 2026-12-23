@@ -362,8 +362,8 @@ Item {
                 visible: root.selectedDestination
                     && root.selectedDestination.kind === "kanban"
                 clip: true
-                contentWidth: root.columns.length * 220
-                    + Math.max(0, root.columns.length - 1) * Theme.spacingMedium
+                contentWidth: Math.max(width, root.columns.length * 220
+                    + Math.max(0, root.columns.length - 1) * Theme.spacingMedium)
                 contentHeight: height
                 boundsBehavior: Flickable.StopAtBounds
 
@@ -387,7 +387,11 @@ Item {
                             required property int index
                             required property var modelData
 
-                            width: 220
+                            width: Math.max(220,
+                                (boardFlick.width
+                                    - Math.max(0, root.columns.length - 1)
+                                        * Theme.spacingMedium)
+                                / Math.max(1, root.columns.length))
                             height: boardColumns.height
                             radius: Theme.radiusMedium
                             color: Theme.backgroundSecondary
