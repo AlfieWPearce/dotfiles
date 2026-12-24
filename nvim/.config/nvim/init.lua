@@ -124,9 +124,12 @@ vim.lsp.config("rust_analyzer", {
       cargo = {allFeatures = true},
       check = {command = "clippy"},
       procMacro = {enable = true},
+      diagnostics = {enable = true},
       inlayHints = {
         typeHints = {enable = true},
         parameterHints = {enable = true},
+        chainingHints = { enable = true },
+        closingBraceHints = { enable = true }
       },
     },
   },
