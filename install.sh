@@ -11,7 +11,7 @@ DOTFILES_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PACMAN_LIST="$DOTFILES_DIR/packages/pacman.txt"
 AUR_LIST="$DOTFILES_DIR/packages/aur.txt"
 
-STOW_PACKAGES=(hypr kitty nvim quickshell rmpc rofi swaync yazi scripts zsh)
+STOW_PACKAGES=(hypr kitty mpd nvim quickshell rmpc rofi swaync yazi scripts zsh)
 
 # ==========================================================
 # Colours
@@ -180,7 +180,7 @@ valid_stow_package() {
     local package="$1"
 
     case "$package" in
-        hypr|kitty|nvim|quickshell|rmpc|swaync)
+        hypr|kitty|mpd|nvim|quickshell|rmpc|swaync)
             [[ -d "$DOTFILES_DIR/$package/.config" ]]
             ;;
         scripts)

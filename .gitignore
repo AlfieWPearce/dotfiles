@@ -12,6 +12,7 @@
 secrets/
 credentials/
 *.json
+mpd/.config/mpd/playlists/*.m3u
 
 # ==========================================================
 # Runtime files and caches
