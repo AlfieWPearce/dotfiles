@@ -1,25 +1,25 @@
-bg0 = "#1d2021";
-bg1 = "#282828";
-bg2 = "#262a2b";
-bg3 = "#45403d";
-bg4 = "#2f3436";
+bg0 = "#353535";
+bg1 = "#454545";
+bg2 = "#454545";
+bg3 = "#353535";
+bg4 = "#454545";
 
-fg     = "#d4be98";
+fg     = "#ffffff";
 red    = "#ea6962";
-orange = "#e78a4e";
-yellow = "#d8a657";
-green  = "#a9b665";
-aqua   = "#89b482";
-blue   = "#7daea3";
-purple = "#d3869b";
+orange = "#b0b0b0";
+yellow = "#b0b0b0";
+green  = "#b0b0b0";
+aqua   = "#b0b0b0";
+blue   = "#b0b0b0";
+purple = "#b0b0b0";
 
-grey0 = "#a89984";
-grey1 = "#928374";
-grey2 = "#7c6f64";
+grey0 = "#b0b0b0";
+grey1 = "#ffffff";
+grey2 = "#454545";
 
 
-active   = grey0;
-inactive = grey2;
+active   = fg;
+inactive = grey0;
 
 borderR  = 6;
 activeO  = 1
