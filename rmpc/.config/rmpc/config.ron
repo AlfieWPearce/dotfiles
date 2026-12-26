@@ -9,7 +9,7 @@
     exec_on_song_change_at_start: true,
     on_exit: ["rmpc", "--address", "/tmp/mpd_socket", "stop"],
     password: None,
-    theme: "gruvbox",
+    theme: "quickshell",
     volume_step: 5,
     max_fps: 30,
     scrolloff: 0,

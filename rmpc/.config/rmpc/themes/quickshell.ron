@@ -1,0 +1,149 @@
+#![enable(implicit_some)]
+#![enable(unwrap_newtypes)]
+#![enable(unwrap_variant_newtypes)]
+(
+    default_album_art_path: None,
+    browser_column_widths: [20, 38, 42],
+    text_color: "#ffffff",
+    draw_borders: true,
+    tab_bar: (
+        enabled: true,
+        active_style: (fg: "#ffffff", modifiers: "Bold"),
+        inactive_style: (fg: "#b0b0b0", modifiers: ""),
+    ),
+    highlighted_item_style: (fg: "#ffffff", modifiers: "Bold"),
+    current_item_style: (fg: "#ffffff", bg: "#454545", modifiers: "Bold"),
+    borders_style: (fg: "#b0b0b0", modifiers: "Bold"),
+    highlight_border_style: (fg: "#ffffff"),
+    symbols: (
+        song: "",
+        dir: "",
+        marker: "* ",
+        ellipsis: "...",
+    ),
+    progress_bar: (
+        symbols: ["█", "█", "█", " ", "█"],
+        track_style: (fg: "#353535"),
+        elapsed_style: (fg: "#ffffff"),
+        thumb_style: (fg: "#ffffff"),
+    ),
+    scrollbar: (
+        symbols: ["", "", "", ""],
+        track_style: (fg: "#454545"),
+        ends_style: (fg: "#b0b0b0"),
+        thumb_style: (fg: "#ffffff"),
+    ),
+    lyrics: (
+        timestamp: false,
+        current_line_style: ( fg: "#ffffff", modifiers: "Bold"),
+        normal_line_style: ( fg: "#b0b0b0" )
+    ),
+    song_table_format: [
+        (
+            prop: (kind: Property(Title), style: (fg: "#b0b0b0"),
+                highlighted_item_style: (fg: "#ffffff", modifiers: "Bold"),
+                default: (kind: Property(Filename), style: (fg: "#b0b0b0"),)
+            ),
+            width: "70%"
+        ),
+        (
+            prop: (kind: Property(Album), style: (fg: "#ffffff"),
+                default: (kind: Text("Unknown Album"), style: (fg: "#b0b0b0"))
+            ),
+            width: "30%"
+        ),
+    ],
+    layout: Split(
+        direction: Vertical,
+        panes: [
+            (
+                size: "3",
+                pane: Pane(Tabs)
+            ),
+            (
+                size: "4",
+                pane: Split(
+                    direction: Horizontal,
+                    panes: [
+                        (
+                            size: "100%",
+                            pane: Split(
+                                direction: Vertical,
+                                panes: [
+                                    (
+                                        size: "4",
+                                        borders: "ALL",
+                                        pane: Pane(Header)
+                                    )
+                                ]
+                            )
+                        )
+                    ]
+                )
+            ),
+            (
+                size: "100%",
+                pane: Split(
+                    direction: Horizontal,
+                    panes: [
+                        (
+                            size: "100%",
+                            borders: "NONE",
+                            pane: Pane(TabContent)
+                        )
+                    ]
+                )
+            ),
+            (
+                size: "3",
+                borders: "TOP | BOTTOM",
+                pane: Pane(ProgressBar)
+            )
+        ],
+    ),
+    header: (
+        rows: [
+            (
+                left: [
+                    (kind: Property(Status(StateV2(playing_label: "", paused_label: "", stopped_label: ""))), style: (fg: "#ffffff", modifiers: "Bold"))
+                ],
+                center: [
+                    (kind: Property(Song(Title)), style: (fg: "#ffffff", modifiers: "Bold"),
+                        default: (kind: Property(Song(Filename)), style: (fg: "#ffffff", modifiers: "Bold"))
+                    )
+                ],
+                right: [
+                    (kind: Text("Vol: "), style: (fg: "#b0b0b0", modifiers: "Bold")),
+                    (kind: Property(Status(Volume)), style: (fg: "#ffffff", modifiers: "Bold")),
+                    (kind: Text("% "), style: (fg: "#b0b0b0", modifiers: "Bold")),
+                ]
+            ),
+            (
+                left: [
+                    (kind: Property(Status(Elapsed)), style: (fg: "#ffffff")),
+                    (kind: Text("/"), style: (fg: "#b0b0b0")),
+                    (kind: Property(Status(Duration)), style: (fg: "#ffffff"))
+                ],
+                center: [
+                    (kind: Property(Song(Artist)), style: (fg: "#b0b0b0", modifiers: "Bold"),
+                        default: (kind: Text("Unknown Artist"), style: (fg: "#b0b0b0", modifiers: "Bold"))
+                    )
+                ],
+                right: [
+                    (kind: Property(Song(Album)), style: (fg: "#b0b0b0"))
+                ]
+            )
+        ]
+    ),
+    cava: (
+        bar_symbols: ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'],
+        inverted_bar_symbols: ['▔', '🮂', '🮃', '▀', '🮄', '🮅', '🮆', '█'],
+
+        bar_width: 1, // width of a single bar in columns
+        bar_spacing: 1, // free space between bars in columns
+
+        orientation: Bottom,
+
+        bar_color: Single("#ffffff"),
+    ),
+)
