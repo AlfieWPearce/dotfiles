@@ -33,11 +33,10 @@
 /* CONTROL CENTER ------------------------------------------------------------------------ */
 
 .control-center {
-  background: alpha(@background, 0.8);
-  /* border-radius: 0 0 0 24px; */
+  background: @background;
+  border-radius: 6px;
   border: 1px solid @border;
   box-shadow: 0 0 10px 0 rgba(0, 0, 0, 0.6);
-  /* margin: 18px; */
   padding: 12px;
 }
 
@@ -243,6 +242,15 @@ progressbar {
 
 .widget-buttons-grid > flowbox > flowboxchild > button:hover {
   background: @hover;
+}
+
+.widget-buttons-grid > flowbox > flowboxchild > button.toggle:checked {
+  background: @selected;
+  color: @background;
+}
+
+.widget-buttons-grid > flowbox > flowboxchild > button.toggle:checked:hover {
+  background: @grey0;
 }
 
 /* Music player */

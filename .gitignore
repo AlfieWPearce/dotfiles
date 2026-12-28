@@ -12,6 +12,7 @@
 secrets/
 credentials/
 *.json
+!swaync/.config/swaync/config.json
 mpd/.config/mpd/playlists/*.m3u
 
 # ==========================================================
