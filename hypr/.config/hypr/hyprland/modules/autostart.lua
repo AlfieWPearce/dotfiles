@@ -16,6 +16,7 @@ hl.on("hyprland.start", function()
 	--  hl.exec_cmd("pavucontrol",          { workspace = "special:magic silent"})
 	-- Special:music
 	--hl.exec_cmd("easyeffects", { workspace = "special:music silent" })
+	hl.exec_cmd("systemctl --user start mpd.service")
 	hl.exec_cmd(music, { workspace = "special:music silent" })
   hl.exec_cmd("cava -p ~/.config/cava/quickshell.conf")
 	--hl.exec_cmd(radio, { workspace = "special:music silent" })
